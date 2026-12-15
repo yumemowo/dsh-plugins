@@ -25,6 +25,7 @@
  * 标题与视图选项在窄栏都不渲染
  */
 import type { ReactElement, RefObject } from 'react'
+import type { RenderFactorySlot } from '@deepseek-ai/dsh-client-ui-slots'
 import type { AddWorkspaceActions } from '../actions.ts'
 import { pickerSections } from '../data/picker.ts'
 import type { PickerEntry } from '../data/picker.ts'
@@ -95,6 +96,8 @@ interface RegionHeaderAreaProps {
   focusedKey: RootEntryAddress
   /** 解析出来的「添加工作区」服务面，缺省时该入口不渲染 */
   addWorkspace: AddWorkspaceActions | undefined
+  /** 渲染器给的标准工厂渲染入口，转交目录选择器占用者 */
+  renderFactorySlot?: RenderFactorySlot | undefined
   search: SearchState
 }
 
@@ -154,7 +157,11 @@ export function RegionHeaderArea(props: RegionHeaderAreaProps): ReactElement {
             onCreate={props.commands.startVirtualWorkspaceCreate}
           />
           {props.addWorkspace === undefined ? null : (
-            <AddWorkspaceControl actions={props.addWorkspace} narrow={false} />
+            <AddWorkspaceControl
+              actions={props.addWorkspace}
+              narrow={false}
+              renderFactorySlot={props.renderFactorySlot}
+            />
           )}
         </div>
       </div>
@@ -189,10 +196,12 @@ export function RegionHeaderArea(props: RegionHeaderAreaProps): ReactElement {
  */
 export function RegionRailHeader({
   addWorkspace,
+  renderFactorySlot,
   search,
   newVirtualWorkspace,
 }: {
   addWorkspace?: AddWorkspaceActions | undefined
+  renderFactorySlot?: RenderFactorySlot | undefined
   search?: SearchState | undefined
   newVirtualWorkspace?: { onCreate: () => void } | undefined
 }): ReactElement | null {
@@ -209,7 +218,7 @@ export function RegionRailHeader({
             <VirtualWorkspaceCreateControl narrow onCreate={newVirtualWorkspace.onCreate} />
           )}
           {addWorkspace === undefined ? null : (
-            <AddWorkspaceControl actions={addWorkspace} narrow />
+            <AddWorkspaceControl actions={addWorkspace} narrow renderFactorySlot={renderFactorySlot} />
           )}
         </div>
       )}

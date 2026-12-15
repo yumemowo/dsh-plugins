@@ -8,6 +8,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceListPhase, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
+import type { RenderFactorySlot } from '@deepseek-ai/dsh-client-ui-slots'
 import type { WorkspaceGroupsSnapshot } from './remote.ts'
 import type { RootEntryAddress } from '../rootEntry.ts'
 import type { HostInfo } from './hostInfo.ts'
@@ -81,6 +82,14 @@ export interface DirectoryFlowOwner {
 
 /** 侧边栏 shell 注入的全局数据 hook */
 export interface RegionDataHooks {
+  /**
+   * 渲染一个已注册的工厂插槽
+   *
+   * 渲染器把它作为标准 prop 交给每个插槽组件，不声明在 inject 面里
+   * 目录选择器的占用者（`directoryFlow` 洞）与行级子插槽占用者都按这个名字调用它
+   * 缺席时这类占用者会直接抛错，整片区域随之崩溃退位
+   */
+  renderFactorySlot?: RenderFactorySlot | undefined
   /** 全局工作区快照选择器，归档集合与工作区行来自同一份快照 */
   useWorkspaces: (selector: (state: WorkspaceState) => unknown) => unknown
   /** 全局会话列表选择器 */

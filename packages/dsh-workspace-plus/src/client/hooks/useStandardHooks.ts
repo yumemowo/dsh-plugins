@@ -19,12 +19,12 @@ interface Collected {
   readonly hooks: Readonly<Record<string, unknown>>
 }
 
-/** 只认 `use` 开头且不是 undefined 的格子 */
+/** 只认 `use` 开头或渲染器给的 `renderFactorySlot`，且不是 undefined 的格子 */
 function collect(props: Readonly<Record<string, unknown>>): Collected {
   const names: string[] = []
   const values: unknown[] = []
   for (const [name, value] of Object.entries(props)) {
-    if (!name.startsWith('use') || value === undefined) continue
+    if ((!name.startsWith('use') && name !== 'renderFactorySlot') || value === undefined) continue
     names.push(name)
     values.push(value)
   }

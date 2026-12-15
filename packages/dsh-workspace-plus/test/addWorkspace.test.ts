@@ -10,6 +10,7 @@ import { AddWorkspaceControl } from '../src/client/views/AddWorkspaceControl.tsx
 import { RegionLocaleProvider } from '../src/client/hooks/useLocale.ts'
 import { regionLabels } from '../src/client/labels.ts'
 import type { AddWorkspaceActions, DirectoryFlowOwner } from '../src/client/actions.ts'
+import type { RenderFactorySlot } from '@deepseek-ai/dsh-client-ui-slots'
 import { officialAddLabels } from '../src/client/official.ts'
 import { regionTranslate, sidebarTranslate, workspaceTranslate } from './locale-stub.ts'
 
@@ -180,11 +181,22 @@ let seenProps: Record<string, unknown> | undefined
 function renderControl(
   actions: AddWorkspaceActions,
   narrow = false,
+  renderFactorySlot?: RenderFactorySlot,
 ): { out: Rendered; dispatcher: { current: unknown; states: unknown[] } } {
   const dispatcher = statefulDispatcher()
   const out: Rendered = { host: [], modals: [], owner: undefined }
   capturedOwner = undefined
-  renderTree(withLocale(React.createElement(AddWorkspaceControl, { actions, narrow })), dispatcher.current, out)
+  renderTree(
+    withLocale(
+      React.createElement(AddWorkspaceControl, {
+        actions,
+        narrow,
+        ...(renderFactorySlot === undefined ? {} : { renderFactorySlot }),
+      }),
+    ),
+    dispatcher.current,
+    out,
+  )
   out.owner = capturedOwner
   return { out, dispatcher }
 }
@@ -282,6 +294,24 @@ describe('AddWorkspaceControl', () => {
     // owner 会话与 inject 面同时到位
     expect(seenProps?.['open']).toBe(false)
     expect(typeof seenProps?.['onPicked']).toBe('function')
+  })
+
+  it('hands the occupant the renderer factory renderer it calls', () => {
+    // 目录选择器占用者在 dsh 0.3 里经 renderFactorySlot 渲染目录浏览器
+    // 缺这一格它一调用就抛 TypeError，崩溃会退位整个 sidebar.workspaces 注册项
+    const renderFactorySlot = ((): null => null) as unknown as RenderFactorySlot
+    const { actions } = face({
+      occupant: () => ({
+        component: ((props: Record<string, unknown>) => {
+          seenProps = props
+          return null
+        }) as never,
+        inject: () => ({}),
+      }),
+    })
+    renderControl(actions, false, renderFactorySlot)
+
+    expect(seenProps?.['renderFactorySlot']).toBe(renderFactorySlot)
   })
 
   it('lets the owner conversation win over a colliding inject face key', () => {

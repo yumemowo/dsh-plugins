@@ -87,4 +87,20 @@ describe('useStandardHooks', () => {
     expect(container.querySelector('[data-keys]')?.getAttribute('data-keys')).toBe('useA,useB')
     act(() => root.unmount())
   })
+
+  it('hands over the renderer factory renderer alongside the standard hooks', () => {
+    // renderFactorySlot 由渲染器作为标准 prop 交给每个插槽组件，名字不带 use 前缀
+    // 行级与 directoryFlow 占用者都按这个名字调用它，漏掉这一格会让占用者抛 TypeError
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const renderFactorySlot = (): null => null
+    act(() => {
+      root.render(h(Parent, { useSessions: () => undefined, renderFactorySlot, t: 'x' }))
+    })
+    expect(container.querySelector('[data-keys]')?.getAttribute('data-keys')).toBe(
+      'useSessions,renderFactorySlot',
+    )
+    act(() => root.unmount())
+  })
 })

@@ -10,6 +10,7 @@
  */
 import { useState } from 'react'
 import type { ReactElement } from 'react'
+import type { RenderFactorySlot } from '@deepseek-ai/dsh-client-ui-slots'
 import { Button, IconProjectAddOutlineRegular, Modal, Tooltip } from '../runtime.ts'
 import { useLocale } from '../hooks/useLocale.ts'
 import type { AddWorkspaceActions } from '../actions.ts'
@@ -21,11 +22,14 @@ export interface AddWorkspaceControlProps {
   actions: AddWorkspaceActions
   /** 窄栏（rail）形态：按钮放大、色阶提亮，与官方一致 */
   narrow: boolean
+  /** 渲染器给的标准工厂渲染入口，占用者会按名字调用 */
+  renderFactorySlot?: RenderFactorySlot | undefined
 }
 
 export function AddWorkspaceControl({
   actions,
   narrow,
+  renderFactorySlot,
 }: AddWorkspaceControlProps): ReactElement {
   const { t } = useLocale()
   // 一次 picking 请求的开合，用户点入口时置真，占用者完成后交回结果
@@ -85,6 +89,7 @@ export function AddWorkspaceControl({
       {Flow === undefined ? null : (
         <Flow
           {...occupantProps}
+          {...(renderFactorySlot === undefined ? {} : { renderFactorySlot })}
           open={flowOpen}
           busy={adopting}
           onPicked={adopt}

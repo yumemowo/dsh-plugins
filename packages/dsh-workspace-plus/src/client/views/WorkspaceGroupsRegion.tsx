@@ -2014,6 +2014,7 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
       <RegionLocaleProvider value={locale}>
         <RegionRailHeader
           addWorkspace={addWorkspace}
+          renderFactorySlot={props.renderFactorySlot}
           search={search}
           newVirtualWorkspace={{ onCreate: nestActions.startVirtualWorkspaceCreate }}
         />
@@ -2045,6 +2046,7 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
             onRestorePinnedOrder={restorePinnedOrder}
             focusedKey={snapshot.picker.focused}
             addWorkspace={addWorkspace}
+            renderFactorySlot={props.renderFactorySlot}
             search={search}
           />
           {/* 置顶区常驻在滚动区之外：它与 header 平级，不在 .list 里，
