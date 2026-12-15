@@ -68,7 +68,7 @@ node scripts/probes/pin-hover.mjs
 
 ### 为什么客户端要有一份自己的 `tsconfig.json`
 
-**tsserver 只把文件名恰为 `tsconfig.json` / `jsconfig.json` 的文件当工程配置**（`getBaseConfigFileName`），`tsconfig.test.json` 在编辑器眼里不存在。而包根的 `tsconfig.json` 又 `exclude` 了 `src/client/**`。两条一夹，客户端文件就没有归属工程，被丢进一个**默认选项的 inferred project**：读不到同目录的两份 ambient 声明（`css-modules.d.ts`、`primitives-env.d.ts`），于是每个 `.module.css` 导入都报 `TS2307 Cannot find module './x.module.css'`，并伴随 `TS5097`、primitives 找不到等一连串假报错。
+**tsserver 只把文件名恰为 `tsconfig.json` / `jsconfig.json` 的文件当工程配置**（`getBaseConfigFileName`），`tsconfig.test.json` 在编辑器眼里不存在。而包根的 `tsconfig.json` 又 `exclude` 了 `src/client/**`。两条一夹，客户端文件就没有归属工程，被丢进一个**默认选项的 inferred project**：读不到同目录的 `css-modules.d.ts`，于是每个 `.module.css` 导入都报 `TS2307 Cannot find module './x.module.css'`，并伴随 `TS5097` 等一连串假报错。
 
 | 检查项 | 结论 |
 | --- | --- |

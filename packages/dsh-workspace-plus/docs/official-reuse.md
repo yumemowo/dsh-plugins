@@ -4,15 +4,16 @@
 
 ## 版本下限
 
-本包要求 dsh **`0.2.2-rc.1`** 及以上。这条下限由三件独立的事实顶住，任何一件都把它抬到同一处：
+本包要求 dsh **`0.3.0-rc.2`** 及以上，且不保留对更早 dsh 版本的兼容分支。这条下限由 0.3 的几处硬性变化顶住：
 
-| 依赖 | 首次出现的版本 | 缺了会怎样 |
+| 依赖 | 0.3 的变化 | 缺了会怎样 |
 | --- | --- | --- |
-| `@deepseek-ai/dsh-client-ui-context-menu` 包 | `0.2.2-alpha.3`（rc 线首个是 `0.2.2-rc.1`） | 0.2.0 与 0.2.1 两条线整个没有这个包 |
-| 官方 `ui-workspace` 把 `contextMenus` 列为必需注入 | `0.2.2-rc.1` | 更早的宿主里它必然不在场，会话菜单拿不到官方那几项 |
-| 行尾图标位 `sidebar.session.row.trailing` 的声明 | `0.2.2-rc.1` | 更早的宿主往它注册会抛 `slot "..." is not declared` |
+| `@deepseek-ai/dsh-client-ui-session-status` 包 | 会话状态快照与 `useSessionStatus` 从 `ui-session` 迁出 | 更早的宿主没有这个包，状态类型与 hook 都不在 |
+| `Menu` 原语的 `anchorPoint` / CSS 锚点 | 移除了 `getAnchorRect`，子菜单箭头由原语按 `submenu` 自绘 | 更早的宿主不认识 `anchorPoint` |
+| 客户端模块的 `/client` 子路径 | primitives / slots 等客户端包统一从 `/client` 导出，包根为 Host-only stub | 更早的宿主没有这条导出 |
+| React 19 与 cordis `~4.2.0` | 客户端类型为 `RefObject<T | null>`，`useRef` 必须传参 | 旧类型环境无法通过 `tsc` |
 
-官方包在 `0.2.2-rc.1` 把 cordis 的 peer 抬到 `~4.1.0`（`0.2.1.x` 是 `~4.0.5`），本包因此同步声明 `~4.1.0`：在 rc.1 的包集上跑 `tsc` 是零错误。
+本包因此同步声明 `~4.2.0` 的 cordis 与 `^0.3.0-rc.2` 的 dsh peer：在 0.3.0-rc.2 的包集上跑 `tsc` 是零错误。
 
 **这些官方动作只从注册表来。** 早先的实现在注册表缺席时会自己拼一份官方操作块，那条路径已随下限一起删除：既然宿主装了 `ui-workspace` 就必然有 `contextMenus`，留着它只会让「官方那几项由谁供」有两个答案。
 
@@ -192,7 +193,7 @@ const id = `${encodeURIComponent(action.provider.id)}/${encodeURIComponent(actio
 | 三处「复制 ID」项与失败提示 | `IconCopyOutlineRegular` / `IconWarningOutlineRegular`（与官方会话菜单的「复制 Session ID」、官方失败类提示同字形） |
 | 复制与它的结果提示 | `writeClipboard` / `Toast`（官方会话菜单复制 Session ID 用的同一对；提示的 `tone: "success"` 也照它的取值） |
 | 复制结果的状态 | `createSnapshotStore`（官方 `ui-workspace` 存 `rowToast` 的同一原语：源建在 React 之外，只有一个宿主订阅它） |
-| 子菜单父项的行尾箭头 | `IconChevronRightOutlineRegular`（与 composer slash 菜单给「可进入目录」候选画的箭头同字形；0.2.2 起宿主自己画了这一枚，本包的随即退场，见[界面细节](ui-details.md#工作区分组)与 `menus.module.css` 的 `.menuList` 规则） |
+| 子菜单父项的行尾箭头 | 官方 `Menu` 原语按非空 `submenu` 自己画，本包条目只给裸文案（见[界面细节](ui-details.md#工作区分组)） |
 | 窄栏展开入口 | `IconPanelLeftOutlineRegular`（与官方侧栏折叠按钮同一字形） |
 | 会话状态点 | `StateDot`（运行态画追光方阵，其余画圆点；颜色由原语的主题规则给出） |
 | 视图选项面板里的嵌套开关 | `IconWorkspaceTreeOutlineRegular`（官方「按工作区树分组」那一项的字形） |
@@ -201,7 +202,7 @@ const id = `${encodeURIComponent(action.provider.id)}/${encodeURIComponent(actio
 | 展示方式 / 指示器 / 三层折叠态的状态与持久化 | `defineStore`（`@deepseek-ai/dsh-client-store`，与官方 `groupBy` 同一引擎；组件读 `useStore`、写 `actions`） |
 | 行尾相对时间 | `relativeTime`（官方 `timeLabel` 用的同一个分桶函数，文案走官方语言包） |
 | 「添加工作区」入口提示 | `Tooltip`（与官方 header 同一 `delayMs` 与展开方向） |
-| 行内 `...` 菜单与行右键菜单 | `Menu`（右键那份两份定位 prop 都给：0.2.2 起用 `anchorPoint`，更早的宿主只认 `getAnchorRect`，见[界面细节](ui-details.md#行右键菜单)） |
+| 行内 `...` 菜单与行右键菜单 | `Menu`（右键那份用 `anchorPoint` 定位，见[界面细节](ui-details.md#行右键菜单)） |
 | 工作区行与会话行的悬停详情 | `HoverCard`（外框、浮出时机与复制反馈都由原语拥有，本包只组装正文） |
 
 原语的样式属于 ui-theme / ui-primitives：本包不为它们写颜色、阈值或高亮，只在各组件的 `.module.css` 里保留自己的布局约定。唯一的例外是悬停卡片正文那三档文字色（`.hover*`）：卡片底色由原语写死为深色，随主题翻转的色阶在上面读不出来，只能照官方 `ui-workspace` 的取值为卡片单独定色。
