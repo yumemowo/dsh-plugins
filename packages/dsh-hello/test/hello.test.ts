@@ -2,18 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import systemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import { ToolCallId } from '@deepseek-ai/dsh-llm/brand'
+import PersistedSessionData from '@deepseek-ai/dsh-session-data-persisted'
+import SessionProjections from '@deepseek-ai/dsh-session-projection'
+import { NativeToolRegistry } from '@deepseek-ai/dsh-tools/pipeline'
+import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import * as helloPlugin from '../src/index.ts'
 import { name as pluginName, Config } from '../src/index.ts'
 import type { HelloConfig } from '../src/index.ts'
 import type { Fiber } from '@deepseek-ai/cordis'
-import type {
-  ToolBatchInput,
-  ToolBatchResult,
-  ToolCallResult,
-  ToolDefinition,
-  ToolExecutor,
-} from '@deepseek-ai/dsh-tools'
 
 /**
  * 在最小但真实的依赖链上挂载插件。
@@ -25,57 +21,15 @@ import type {
  */
 async function mountHello(config?: HelloConfig) {
   const ctx = new Context()
+  // 0.3 起 systemPrompt 依赖 sessionProjections，后者又依赖 sessionData，测试用真实的最小服务链
+  await ctx.plugin(PersistedSessionData)
+  await ctx.plugin(SessionProjections)
   await ctx.plugin(systemPrompt)
   await ctx.plugin(ToolRuntime)
   const fiber = await ctx.plugin(helloPlugin, config)
-  // 执行器要在工具注册之后装配：它按当时可见的定义建索引
-  ctx.tools.setExecutor(minimalExecutor(ctx.tools.definitions()))
+  // 0.3 起工具执行由选定的根注册表承担，测试里装一个原生根注册表
+  ctx.tools.setRoot(new NativeToolRegistry())
   return { ctx, fiber }
-}
-
-
-/**
- * 一个最小的工具执行器替身
- *
- * rc.1 起 `ctx.tools.execute` 只是把整批调用转给「当前装配里的执行器」，那个执行器由部署侧提供
- * 单独挂 `dsh-tools` 时那个执行器不在场，execute 会抛 `ToolExecutorUnavailableError`
- * 这个替身只做本用例要验的那一段：按显示定义校验参数、调工具、把返回值铺成一条文本结果
- * @param tools - 当前可见的工具定义
- * @returns 可直接交给 `ctx.tools.setExecutor` 的执行器
- */
-function minimalExecutor(tools: readonly ToolDefinition[]): ToolExecutor {
-  const byName = new Map(tools.map((tool) => [tool.name, tool]))
-  return {
-    describe: () => ({
-      schemas: tools.map((tool) => ({ name: tool.name, description: tool.description, parameters: tool.parameters })),
-      knownNames: tools.map((tool) => tool.name),
-    }),
-    async execute({ calls, signal }: ToolBatchInput): Promise<ToolBatchResult> {
-      const results: ToolCallResult[] = []
-      for (const call of calls) {
-        const tool = byName.get(call.name)
-        if (tool === undefined) throw new Error(`no such tool: ${call.name}`)
-        const args = JSON.parse(call.arguments) as unknown
-        try {
-          const value = await tool.execute(args, { signal } as never)
-          results.push({
-            callId: call.id,
-            result: { isError: false, value: value as never, content: [{ type: 'text', text: String(value) }] },
-          })
-        } catch (error) {
-          results.push({
-            callId: call.id,
-            result: {
-              isError: true,
-              error: { name: 'tool-error', message: error instanceof Error ? error.message : String(error) } as never,
-              content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
-            },
-          })
-        }
-      }
-      return { results, additionalContexts: [], concluded: false }
-    },
-  }
 }
 
 /** 释放已挂载的插件及其依赖链，避免残留挂起的 fiber。 */
@@ -113,7 +67,7 @@ describe('dsh-hello plugin', () => {
   it('registers the hello_greet tool', async () => {
     const { ctx, fiber } = await mountHello()
 
-    const names = ctx.tools.schemas().map((schema) => schema.name)
+    const names = ctx.tools.getAll().map((tool) => tool.name)
     expect(names).toContain('hello_greet')
 
     await disposeAll(fiber, ctx)
@@ -164,13 +118,13 @@ describe('dsh-hello plugin', () => {
 
   it('unregisters the tool and service when the plugin is disposed', async () => {
     const { ctx, fiber } = await mountHello()
-    expect(ctx.tools.schemas().map((schema) => schema.name)).toContain('hello_greet')
+    expect(ctx.tools.getAll().map((tool) => tool.name)).toContain('hello_greet')
 
     await fiber.dispose()
 
     // 服务与工具都归属于已释放的 fiber，
     // 干净卸载后不会留下任何东西干扰下一行。
-    expect(ctx.tools.schemas().map((schema) => schema.name)).not.toContain('hello_greet')
+    expect(ctx.tools.getAll().map((tool) => tool.name)).not.toContain('hello_greet')
 
     await ctx.fiber.dispose()
   })
