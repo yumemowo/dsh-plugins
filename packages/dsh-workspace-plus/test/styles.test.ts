@@ -1425,66 +1425,6 @@ describe('client stylesheet', () => {
     expect(unscoped).toEqual([])
   })
 
-  it('pushes the submenu arrow to the right edge of the item', () => {
-    // 官方 Menu 的项没有「悬停展开」槽位
-    // 箭头由本包塞进 label（见 menus.tsx 的 submenuParentLabel）。文案必须吃掉余量
-    // 箭头不参与伸缩，箭头才会落在项的最右缘，反过来写会让箭头跟着文字长度浮动
-    const css = readCss().replace(/\/\*[\s\S]*?\*\//g, '')
-    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
-      selectors: (m[1] ?? '').split(',').map((s) => s.trim()),
-      body: m[2] ?? '',
-    }))
-    const bodyOf = (selector: string): string =>
-      rules.find((rule) => rule.selectors.includes(selector))?.body ?? ''
-
-    expect(bodyOf('.menuLabel')).toMatch(/display:\s*flex/)
-    const text = bodyOf('.menuLabelText')
-    expect(text).toMatch(/flex:\s*1/)
-    // 缺了 min-width: 0，长文案会把箭头挤出项外而不是走省略号
-    expect(text).toMatch(/min-width:\s*0/)
-    expect(text).toMatch(/text-overflow:\s*ellipsis/)
-    expect(bodyOf('.menuArrow')).toMatch(/flex:\s*none/)
-
-    // 箭头色阶与官方项图标同档，不抢文案权重
-    expect(bodyOf('.menuArrow')).toContain('var(--dsw-alias-label-tertiary)')
-
-    // 箭头恒指向右，翻转态下二级面板改从左侧展开，箭头也不跟着镜像
-    // 断言落在「没有任何一条含 .menuArrow 的规则声明 transform」上
-    // 只要有人给箭头加了翻转，这条就失败
-    expect(
-      rules.filter((rule) => rule.selectors.some((s) => s.includes('.menuArrow'))),
-    ).not.toHaveLength(0)
-    for (const rule of rules) {
-      if (!rule.selectors.some((s) => s.includes('.menuArrow'))) continue
-      expect(rule.body).not.toMatch(/transform/)
-    }
-  })
-
-  it('yields the submenu arrow to the host once the host draws its own', () => {
-    const css = readCss().replace(/\/\*[\s\S]*?\*\//g, '')
-    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
-      selectors: (m[1] ?? '').split(',').map((s) => s.trim()),
-      body: m[2] ?? '',
-    }))
-
-    // dsh 0.2.2 起官方 MenuRow 自己给子菜单父项补行尾箭头，本包这一枚必须退场，否则一条目两个箭头
-    // 判据是「那一格已有字形」：官方那枚是本项的直接 svg 子节点，因此选 :has(> svg)
-    // 只在子菜单父项上生效，别的项没有这一档的唯一直接 svg 子节点
-    const suppress = rules.find(
-      (rule) =>
-        rule.selectors.some(
-          (s) =>
-            s.includes('.menuList') &&
-            s.includes("[aria-haspopup='menu']") &&
-            s.includes(':has(> svg)') &&
-            s.includes('.menuArrow'),
-        ),
-    )
-    expect(suppress).toBeDefined()
-    // 只藏不删：旧宿主没有官方箭头，那时这一条不匹配，本包的箭头照常显示
-    expect(suppress?.body).toMatch(/display:\s*none/)
-  })
-
   it('indents a pinned row past the status indicator like a list row', () => {
     const css = stripComments(readModuleCss('views/PinnedSection.module.css'))
     const indent = css.match(/\{[^{}]*--wg-row-start:\s*24px[^{}]*\}/)?.[0] ?? ''

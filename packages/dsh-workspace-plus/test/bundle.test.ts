@@ -18,13 +18,13 @@ const BASELINE = new Set([
   'react-dom',
   'react/jsx-runtime',
   'react-dom/client',
-  '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-primitives/client',
   '@deepseek-ai/dsh-client-store',
 ])
 
 /** 基线模块替身：图标是一个可断言的空组件 */
 function baselineModule(name: string): unknown {
-  if (name === '@deepseek-ai/dsh-client-ui-primitives') {
+  if (name === '@deepseek-ai/dsh-client-ui-primitives/client') {
     const icon = (label: string) => () => label
     const nullComponent = () => null
     return {

@@ -29,7 +29,7 @@ const EXTERNAL = [
   'react/jsx-runtime',
   'react-dom/client',
   '@deepseek-ai/dsh-client-store',
-  '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-primitives/client',
 ]
 
 /** 样式标签归属本插件的标识前缀，与运行时注入的 data-plugin 取值同源 */

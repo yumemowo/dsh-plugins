@@ -18,7 +18,7 @@ import { viewModeProps } from './viewMode-stub.ts'
  * 这里用一份第一次解析才交出条目的替身，钉住那条路径
  */
 
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', async (importOriginal) => {
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) => {
   const base = (await importOriginal()) as Record<string, unknown>
   const h = React.createElement
   return {

@@ -21,7 +21,7 @@ import { storeViewModeProps, viewModeStoreStub } from './viewMode-stub.ts'
  * 选择器直接写源文件的类名：`vitest.config.ts` 的 `classNameStrategy: 'non-scoped'` 让类名在测试里不哈希
  */
 
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', async (importOriginal) => {
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) => {
   const base = (await importOriginal()) as Record<string, unknown>
   const h = React.createElement
   return {

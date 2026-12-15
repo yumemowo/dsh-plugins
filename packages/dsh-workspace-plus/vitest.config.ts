@@ -23,7 +23,7 @@ export default defineConfig({
   // 替身只提供测试用到的那部分（defineStore 与 localStorage 持久化），见 test/store-stub.mjs
   resolve: {
     alias: {
-      '@deepseek-ai/dsh-client-ui-primitives': new URL(
+      '@deepseek-ai/dsh-client-ui-primitives/client': new URL(
         './test/primitives-stub.mjs',
         import.meta.url,
       ).pathname,

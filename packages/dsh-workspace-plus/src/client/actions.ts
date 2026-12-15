@@ -7,7 +7,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceListPhase, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { WorkspaceGroupsSnapshot } from './remote.ts'
 import type { RootEntryAddress } from '../rootEntry.ts'
 import type { HostInfo } from './hostInfo.ts'
@@ -120,6 +120,20 @@ export interface RegionDataHooks {
    * 与 {@link useSessionAccess} 同属渲染器的全局标准 hook，占用者可能要用
    */
   useSessionRetainInfo?: ((selector: (info: unknown) => unknown) => unknown) | undefined
+  /**
+   * 当前选中的主面板
+   *
+   * 全局面板活跃时会话行不再是当前视图，官方因此把当前会话的选中态收起
+   * 缺省表示宿主没装 ui-layout，此时按会话选中照常显示
+   */
+  usePanelInfo?: ((selector: (info: { activePanelId: unknown }) => unknown) => unknown) | undefined
+  /**
+   * 当前对端能不能对这个工作区调某个动作
+   *
+   * 与 {@link useSessionAccess} 同属渲染器的全局标准 hook，用于门控行内新建、重命名、删除与排序
+   * 缺省表示宿主没装相关服务，此时不额外限制
+   */
+  useWorkspaceAccess?: ((workspaceId: string, action: string) => boolean) | undefined
 }
 
 /** 区域组件需要的动作 */

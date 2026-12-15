@@ -26,11 +26,11 @@ function props(overrides: Partial<WorkspaceGroupsProps> = {}): WorkspaceGroupsPr
   const created = new Date(2026, 0, 1, 0, 0).getTime()
   const byId: Record<string, unknown> = {
     // `a` 设成运行中：状态指示器只在有状态时渲染，缺一条就无从验证它那条按结构写的落点规则
-    a: { id: 'a', displayTitle: '修复登录超时', running: true, blank: false, retainedBy: {}, updatedAt: 1_000 },
+    a: { id: 'a', title: '修复登录超时', displayTitle: '修复登录超时', running: true, blank: false, retainedBy: {}, updatedAt: 1_000 },
     // 未归组的会话：它的缩进走 `.sessions > .row` 那一档，与组内会话不同
     // 缺了它那条规则就无从验证
-    b: { id: 'b', displayTitle: '散落会话', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
-    orphan: { id: 'orphan', displayTitle: 'Orphan', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
+    b: { id: 'b', title: '散落会话', displayTitle: '散落会话', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
+    orphan: { id: 'orphan', title: 'Orphan', displayTitle: 'Orphan', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
     // 两个展示范围各自都要超出折叠额度：溢出按钮那条缩进规则只在按钮真的渲染时才有节点可查
     ...Object.fromEntries(
       ['c', 'd', 'e', 'f', 'g', 'h'].map((id) => [

@@ -22,6 +22,7 @@ function row(id: string, updatedAt = NOW - 1000): SessionRow {
     running: false,
     runningSubagentCount: 0,
     completed: false,
+    failed: false,
     updatedAt,
   }
 }

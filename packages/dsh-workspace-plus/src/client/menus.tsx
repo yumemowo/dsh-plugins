@@ -10,7 +10,6 @@
  *   - `vw:` 只有构造在这里，解析由消费侧按前缀切分，改动时两处都要看
  */
 import {
-  IconChevronRightOutlineRegular,
   IconCopyOutlineRegular,
   IconEditOutlineRegular,
   IconNewChatOutlineRegular,
@@ -19,33 +18,9 @@ import {
   IconPlusOutlineRegular,
   IconTrashOutlineRegular,
 } from './runtime.ts'
-import type { ReactNode } from 'react'
-import type { MenuActionItem, MenuItem } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { MenuEntry, MenuItem } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { IconVirtualWorkspace16 } from './icons.tsx'
 
-import styles from './menus.module.css'
-
-/**
- * 给带二级菜单的一级项补一个行尾箭头
- *
- * 官方 `Menu` 的项只有「前导图标 -> 文案 -> 尾部选中标记」三个槽，没有表达「悬停展开二级菜单」的槽位
- * 只给 `aria-haspopup` / `aria-expanded` 这类无障碍信号，箭头因此塞进 `label` 里
- * 由 `.menuLabel` 两端对齐推到行尾
- *
- * 子菜单为空时不加，原语只在 `submenu` 非空时才把该项当作拥有子菜单的项（展开、键盘进入、`aria-haspopup` 都按这个判断）
- * 加了箭头就是在指一个展不开的菜单
- * @param entries - 该项的二级子菜单
- * @returns 有子菜单时是两端对齐的行，否则原样返回文案
- */
-function submenuParentLabel(label: string, entries: readonly MenuActionItem[]): ReactNode {
-  if (entries.length === 0) return label
-  return (
-    <span className={styles.menuLabel}>
-      <span className={styles.menuLabelText}>{label}</span>
-      <IconChevronRightOutlineRegular className={styles.menuArrow} />
-    </span>
-  )
-}
 
 /** 菜单里一个分组只需要身份与名字 */
 export interface MenuGroup {
@@ -119,13 +94,13 @@ export const SESSION_PIN_ITEM = 'session-pin'
  * 没有任何可选项时该项禁用
  * @returns 可放进 Menu items 的分组项，分组不存在时也返回占位项以稳定菜单维度
  */
-export function buildGroupMenuItem(input: GroupMenuInput): MenuActionItem {
+export function buildGroupMenuItem(input: GroupMenuInput): MenuItem {
   const candidates = input.sections
     .filter((section) => section.id !== input.currentGroupId)
     .map((section) => ({ id: `group:${section.id}`, label: section.label }))
   return {
     id: 'group',
-    label: submenuParentLabel(input.groupLabel, candidates),
+    label: input.groupLabel,
     disabled: candidates.length === 0,
     submenu: candidates,
   }
@@ -138,7 +113,7 @@ export function buildGroupMenuItem(input: GroupMenuInput): MenuActionItem {
  * 它由本包自己执行，因此不从注册表取（理由见 {@link SessionPinMenuInput}）
  * @returns 可放进 Menu items 的置顶项
  */
-export function buildSessionPinItem(input: SessionPinMenuInput): MenuActionItem {
+export function buildSessionPinItem(input: SessionPinMenuInput): MenuItem {
   return {
     id: SESSION_PIN_ITEM,
     label: input.pinned ? input.unpinLabel : input.pinLabel,
@@ -154,8 +129,8 @@ export function buildSessionPinItem(input: SessionPinMenuInput): MenuActionItem 
  * 置顶项单独由 {@link buildSessionPinItem} 造，它排在注册表那段之前
  * @returns Menu items 列表，没有分组上下文时为空
  */
-export function buildSessionMenuItems(input: SessionMenuInput): readonly MenuItem[] {
-  const items: MenuItem[] = []
+export function buildSessionMenuItems(input: SessionMenuInput): readonly MenuEntry[] {
+  const items: MenuEntry[] = []
   const { grouping } = input
   if (grouping === undefined) return items
   items.push(buildGroupMenuItem(grouping))
@@ -195,7 +170,7 @@ export interface GroupRowMenuInput {
  */
 export function buildVirtualWorkspaceMenuItems(
   input: GroupRowMenuInput,
-): readonly MenuItem[] {
+): readonly MenuEntry[] {
   return [
     { id: VIRTUAL_WORKSPACE_MENU.rename, label: input.renameLabel, icon: <IconEditOutlineRegular /> },
     { id: VIRTUAL_WORKSPACE_MENU.copyId, label: input.copyIdLabel, icon: <IconCopyOutlineRegular /> },
@@ -215,7 +190,7 @@ export function buildVirtualWorkspaceMenuItems(
  * 分组没有建造型菜单项——「新建分组」属于工作区行，分组行的高频建造操作是行内 `+`（在该分组新建会话）
  * @returns Menu items 列表
  */
-export function buildGroupMenuItems(input: GroupRowMenuInput): readonly MenuItem[] {
+export function buildGroupMenuItems(input: GroupRowMenuInput): readonly MenuEntry[] {
   return [
     { id: GROUP_MENU.rename, label: input.renameLabel, icon: <IconEditOutlineRegular /> },
     { id: GROUP_MENU.copyId, label: input.copyIdLabel, icon: <IconCopyOutlineRegular /> },
@@ -342,8 +317,8 @@ export function hasMovableParentGroup(input: ParentGroupMenuInput): boolean {
  * 不带图标，`IconVirtualWorkspace16` 是虚拟工作区分组的字形，这一项进的是父工作区体内的会话分组，另一个层级
  * @returns 可放进 Menu items 的一级项
  */
-export function buildParentGroupMenuItem(input: ParentGroupMenuInput): MenuActionItem {
-  const submenu: MenuActionItem[] = input.candidates.flatMap((ancestor) =>
+export function buildParentGroupMenuItem(input: ParentGroupMenuInput): MenuItem {
+  const submenu: MenuEntry[] = input.candidates.flatMap((ancestor) =>
     ancestor.groups
       .filter((group) => !isCurrentParentGroup(input, ancestor.parentId, group.id))
       .map((group) => ({
@@ -357,7 +332,7 @@ export function buildParentGroupMenuItem(input: ParentGroupMenuInput): MenuActio
   )
   return {
     id: PARENT_GROUP_ITEM.move,
-    label: submenuParentLabel(input.moveToLabel, submenu),
+    label: input.moveToLabel,
     disabled: submenu.length === 0,
     submenu,
   }
@@ -447,10 +422,10 @@ export const VIRTUAL_WORKSPACE_ITEM = {
  * 一级项本身不禁用——即便一个分组都没有，它下面也有「新建」可点
  * @returns 可放进 Menu items 的一级项
  */
-export function buildVirtualWorkspaceMenuItem(input: VirtualWorkspaceMenuInput): MenuActionItem {
+export function buildVirtualWorkspaceMenuItem(input: VirtualWorkspaceMenuInput): MenuItem {
   // 建组这一项不带图标：它不是一个可以移入的目标，而是这个子菜单里唯一的独立动作
   // 靠省略号（`新建工作区分组…`）与「点下去还要再填一次」表明身份，不带图标也就不会与上面带 `+` 的「新建分组」撞形
-  const submenu: MenuActionItem[] = [
+  const submenu: MenuEntry[] = [
     { id: VIRTUAL_WORKSPACE_ITEM.create, label: input.newLabel },
   ]
   const candidates = input.sections
@@ -459,7 +434,7 @@ export function buildVirtualWorkspaceMenuItem(input: VirtualWorkspaceMenuInput):
   submenu.push(...candidates)
   return {
     id: 'move-virtual-workspace',
-    label: submenuParentLabel(input.moveToLabel, submenu),
+    label: input.moveToLabel,
     icon: <IconVirtualWorkspace16 />,
     disabled: false,
     submenu,
@@ -472,7 +447,7 @@ export function buildVirtualWorkspaceMenuItem(input: VirtualWorkspaceMenuInput):
  * 只在工作区已归组时调用。不带图标，它是一个移出动作，不是可移入的目标，与上面那些带图标的行项目因此有意区分
  * @returns Menu item
  */
-function ungroupWorkspaceItem(label: string): MenuActionItem {
+function ungroupWorkspaceItem(label: string): MenuItem {
   return { id: VIRTUAL_WORKSPACE_ITEM.ungroup, label }
 }
 
@@ -494,7 +469,7 @@ export const ROW_MENU = {
  * 菜单里还有一个「新建分组」带 `+`，两项若都用 `+` 就只能靠文字区分
  * @returns Menu item
  */
-function newSessionItem(label: string): MenuActionItem {
+function newSessionItem(label: string): MenuItem {
   return { id: ROW_MENU.newSession, label, icon: <IconNewChatOutlineRegular /> }
 }
 
@@ -511,8 +486,8 @@ function newSessionItem(label: string): MenuActionItem {
  * 删除项带 `danger` 标记，与官方删除工作区一样由菜单原语渲染危险语义
  * @returns Menu items 列表
  */
-export function buildWorkspaceMenuItems(input: WorkspaceMenuInput): readonly MenuItem[] {
-  const items: MenuItem[] = [
+export function buildWorkspaceMenuItems(input: WorkspaceMenuInput): readonly MenuEntry[] {
+  const items: MenuEntry[] = [
     { id: WORKSPACE_MENU.newGroup, label: input.newGroupLabel, icon: <IconPlusOutlineRegular /> },
     { id: WORKSPACE_MENU.rename, label: input.renameLabel, icon: <IconEditOutlineRegular /> },
   ]
@@ -557,9 +532,9 @@ export function buildWorkspaceMenuItems(input: WorkspaceMenuInput): readonly Men
  * @returns 右键菜单的条目列表
  */
 export function buildRowContextMenuItems(
-  items: readonly MenuItem[],
+  items: readonly MenuEntry[],
   newSessionLabel?: string | undefined,
-): readonly MenuItem[] {
+): readonly MenuEntry[] {
   if (newSessionLabel === undefined) return items
   return [newSessionItem(newSessionLabel), ...items]
 }

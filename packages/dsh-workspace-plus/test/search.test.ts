@@ -12,10 +12,12 @@ import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/cl
 function listState(
   rows: {
     id: string
+    title?: string
     displayTitle?: string
     updatedAt?: number
     blank?: boolean
-    origin?: 'subagent'
+    origin?: 'subagent' | 'side'
+    cwd?: string
   }[],
   current?: string,
 ): SessionListState {
@@ -23,11 +25,13 @@ function listState(
   for (const item of rows) {
     byId[item.id] = {
       id: item.id,
+      title: item.title ?? item.displayTitle ?? item.id,
       displayTitle: item.displayTitle ?? item.id,
       running: false,
       blank: item.blank === true,
       updatedAt: item.updatedAt ?? 0,
       ...(item.origin === undefined ? {} : { origin: item.origin }),
+      ...(item.cwd === undefined ? {} : { cwd: item.cwd }),
     }
   }
   return {
@@ -134,9 +138,9 @@ describe('searchSessions', () => {
 
   it('orders matches by recency with the id as the tie-break', () => {
     const sessions = listState([
-      { id: 'b', displayTitle: '命中 b', updatedAt: 100 },
-      { id: 'a', displayTitle: '命中 a', updatedAt: 300 },
-      { id: 'c', displayTitle: '命中 c', updatedAt: 100 },
+      { id: 'b', title: '命中 b', displayTitle: '命中 b', updatedAt: 100 },
+      { id: 'a', title: '命中 a', displayTitle: '命中 a', updatedAt: 300 },
+      { id: 'c', title: '命中 c', displayTitle: '命中 c', updatedAt: 100 },
     ])
 
     const result = searchSessions(sessions, workspaces, {}, [], '命中', 20)
@@ -176,8 +180,8 @@ describe('searchSessions', () => {
     const sessions = listState([
       { id: 'a', displayTitle: '命中' },
       { id: 'archived', displayTitle: '命中' },
-      { id: 'sub', displayTitle: '命中', origin: 'subagent' },
-      { id: 'blank', displayTitle: '命中', blank: true },
+      { id: 'sub', title: '命中', displayTitle: '命中', origin: 'subagent' },
+      { id: 'blank', title: '命中', displayTitle: '命中', blank: true },
     ])
     const withAll = [workspace('w1', '前端仓库', ['a', 'archived', 'sub', 'blank'])]
 
@@ -188,7 +192,7 @@ describe('searchSessions', () => {
   })
 
   it('keeps the selected blank session out of the results as well', () => {
-    const sessions = listState([{ id: 'blank', displayTitle: '命中', blank: true }], 'blank')
+    const sessions = listState([{ id: 'blank', title: '命中', displayTitle: '命中', blank: true }], 'blank')
 
     // 空白行是「准备开始一个新会话」的占位，即使它是当前选中项也没有可搜的标题
     const result = searchSessions(

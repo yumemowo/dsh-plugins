@@ -9,9 +9,6 @@
 declare module '*/menus.module.css' {
   const classes: {
     readonly "contextMenu": string
-    readonly "menuArrow": string
-    readonly "menuLabel": string
-    readonly "menuLabelText": string
     readonly "menuList": string
   }
   export default classes

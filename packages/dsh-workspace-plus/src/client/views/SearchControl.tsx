@@ -44,9 +44,9 @@ export interface SearchState {
   /** 清除按钮：清空查询并收起 */
   clear: () => void
   /** 供聚焦使用，由区域组件持有，与 wide 的联动写在下面的 effect 里 */
-  inputRef: RefObject<HTMLInputElement>
+  inputRef: RefObject<HTMLInputElement | null>
   /** 输入框所在的外层容器，用于判断点击是否落在搜索内部 */
-  rootRef: RefObject<HTMLDivElement>
+  rootRef: RefObject<HTMLDivElement | null>
 }
 
 /**
@@ -277,7 +277,9 @@ export function SearchResults({
                       <StateDot state={status.state} />
                     </span>
                   )}
-                  <span className={searchStyles.searchResultTitle}>{match.row.title}</span>
+                  <span className={searchStyles.searchResultTitle}>
+                    {match.row.title === '' ? labels.untitled : match.row.title}
+                  </span>
                 </span>
                 {/* 路径是一个整体：两段着色包在同一个元素里，靠外层那格 gap 隔开的是
                     「路径」与（本包没有的）摘录，绝不会落到这两段之间 */}

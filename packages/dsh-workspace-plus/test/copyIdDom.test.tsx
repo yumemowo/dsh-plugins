@@ -20,7 +20,7 @@ import { storeViewModeProps, viewModeStoreStub } from './viewMode-stub.ts'
  * 只测渲染不测交互的话，「菜单项加了但分派没接上」在元素树里看起来完全正常
  */
 
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', async (importOriginal) => {
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) => {
   const base = (await importOriginal()) as Record<string, unknown>
   const h = React.createElement
   return {

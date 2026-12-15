@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { MenuItem } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { composeSessionMenu, registryMenuItems, resolveMenu } from '../menuRegistry.ts'
 import type {
   MenuRegistryFace,
@@ -22,7 +22,7 @@ import type {
 /** 本钩子交出的菜单面 */
 export interface RowMenuHandle {
   /** 当前该渲染的条目：注册表那段在前，本包自有的接在后面 */
-  items: readonly MenuItem[]
+  items: readonly MenuEntry[]
   /**
    * 分派一次选中
    *
@@ -52,9 +52,9 @@ export function useRowMenu(
   registry: MenuRegistryFace,
   iconOf: ((key: string) => ReactNode) | undefined,
   target: MenuTarget | undefined,
-  ownItems: readonly MenuItem[],
+  ownItems: readonly MenuEntry[],
   excluded: readonly string[] = [],
-  leading: readonly MenuItem[] = [],
+  leading: readonly MenuEntry[] = [],
   intercepted: readonly string[] = [],
 ): RowMenuHandle {
   const resolution = useRef<RegistryResolution | null>(null)
@@ -107,7 +107,7 @@ export function useRowMenu(
       ownItems as RegistryMenuItem[],
       shown,
       leading as RegistryMenuItem[],
-    ) as readonly MenuItem[],
+    ),
     select,
     prepare,
     release,

@@ -16,6 +16,7 @@ function row(overrides: Partial<SessionRow> = {}): SessionRow {
     running: false,
     runningSubagentCount: 0,
     completed: false,
+    failed: false,
     updatedAt: 0,
     ...overrides,
   }
@@ -27,7 +28,8 @@ const labels: SessionStatusLabels = {
   waitingApproval: '等待审批',
   planReview: '计划待审',
   waitingAnswer: '等待回答',
-  completed: '已完成',
+  unread: '未读',
+  failed: '运行出错',
   idle: '空闲',
   compactApproval: '待审批',
   compactPlanReview: '计划待审',
@@ -42,7 +44,7 @@ const labels: SessionStatusLabels = {
 describe('rowStatusDot', () => {
   /** 行首那个点：从同一份状态推导里取第一条，再按「有没有要提醒的事」取舍 */
   const dot = (r: SessionRow, pendingKind?: string) =>
-    rowStatusDot(r, sessionStatuses(r, pendingKind, labels))
+    rowStatusDot(sessionStatuses(r, pendingKind, labels))
 
   it('reports no status for an idle session', () => {
     // 空闲不画点，槽位留空因此标题不位移
@@ -56,10 +58,17 @@ describe('rowStatusDot', () => {
     })
   })
 
-  it('reports done for a completed session', () => {
+  it('reports unread for a completed session', () => {
     expect(dot(row({ completed: true }), undefined)).toEqual({
       state: 'done',
-      label: '已完成',
+      label: '未读',
+    })
+  })
+
+  it('reports error for a failed unread session', () => {
+    expect(dot(row({ completed: true, failed: true }), undefined)).toEqual({
+      state: 'error',
+      label: '运行出错',
     })
   })
 
@@ -113,6 +122,11 @@ describe('rowStatusDot', () => {
     })
   })
 
+  it('keeps the unread reminder behind a running primary state in the card list', () => {
+    const statuses = sessionStatuses(row({ running: true, completed: true }), undefined, labels)
+    expect(statuses.map((status) => status.label)).toEqual(['进行中', '未读'])
+  })
+
   it('reports ongoing for a completed session with a running subagent', () => {
     expect(
       dot(row({ completed: true, runningSubagentCount: 1 }), undefined)?.state,
@@ -147,9 +161,9 @@ describe('sessionStatuses', () => {
     const statuses = sessionStatuses(row(), undefined, labels)
 
     // 空闲不带行尾文案，行尾保持相对时间
-    expect(statuses).toEqual([{ state: 'done', label: '空闲' }])
+    expect(statuses).toEqual([{ state: 'idle', label: '空闲' }])
     // 同一次推导在行上被折成「不画点」
-    expect(rowStatusDot(row(), statuses)).toBeUndefined()
+    expect(rowStatusDot(statuses)).toBeUndefined()
   })
 
   it('lists the pending interaction before the running subagents', () => {
@@ -183,7 +197,7 @@ describe('sessionStatuses', () => {
     const running = row({ running: true, completed: true })
     const statuses = sessionStatuses(running, undefined, labels)
 
-    expect(rowStatusDot(running, statuses)).toBe(statuses[0])
+    expect(rowStatusDot(statuses)).toBe(statuses[0])
   })
 })
 

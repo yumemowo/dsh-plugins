@@ -16,7 +16,7 @@ import { viewModeProps } from './viewMode-stub.ts'
  * 「谁先谁后」与「选中落到谁身上」都只能在真实渲染里看
  */
 
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', async (importOriginal) => {
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) => {
   const base = (await importOriginal()) as Record<string, unknown>
   const h = React.createElement
   return {

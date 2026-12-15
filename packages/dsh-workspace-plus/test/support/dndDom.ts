@@ -45,6 +45,7 @@ export function summary(
 ): Record<string, unknown> {
   return {
     id,
+    title: `会话 ${id}`,
     displayTitle: `会话 ${id}`,
     running: false,
     blank: false,

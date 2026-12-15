@@ -62,7 +62,7 @@ await build({
   jsx: 'automatic',
   loader: { '.css': 'local-css' },
   alias: {
-    '@deepseek-ai/dsh-client-ui-primitives': join(ROOT, 'test/primitives-stub.mjs'),
+    '@deepseek-ai/dsh-client-ui-primitives/client': join(ROOT, 'test/primitives-stub.mjs'),
     '@deepseek-ai/dsh-client-store': join(ROOT, 'test/store-stub.mjs'),
   },
   define: { 'process.env.NODE_ENV': '"development"' },

@@ -34,6 +34,8 @@ export interface SessionRow {
   /** 沿子代理来源脉络接续下来的运行中子代理数，状态点据此亮起 */
   runningSubagentCount: number
   completed: boolean
+  /** 未读的完成提醒对应的是失败收尾（红包点），与 {@link completed} 同时为真时优先取它 */
+  failed: boolean
   updatedAt: number
   /**
    * 会话的工作目录

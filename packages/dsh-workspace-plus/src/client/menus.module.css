@@ -2,9 +2,9 @@
    留在行内流里它就是个空 flex 项，行的 gap 照样算，行尾与会话数会被推开一格
    因此把它摘出行内流并收成零尺寸盒：占位为零，盒子仍然生成
 
-   盒子不能省掉。dsh 0.2.2 起原语改用 CSS 锚点定位，面板的 position-anchor 指向本根节点上的 anchor-name
+   盒子不能省掉。原语用 CSS 锚点定位，面板的 position-anchor 指向本根节点上的 anchor-name
    display: contents 这类「不生成盒子」的写法会让锚点无法解析，面板于是退到视口原点
-   该版本自己会给本根节点写内联的 position: fixed 与指针坐标，内联优先，上面这条 position 只在更早的宿主上生效
+   原语自己会给本根节点写内联的 position: fixed 与指针坐标，内联优先，上面这条 position 只作兜底
 
    类名写两遍是为了抬一次优先级：原语自己的根类是一条单类规则，谁后注入谁赢，而插件的样式标签与基线样式表的先后不由本包决定 */
 .contextMenu.contextMenu {
@@ -13,46 +13,7 @@
   height: 0;
 }
 
-/* 带二级菜单的一级项：把文字与行尾箭头分成两端
-   本包补的这枚箭头只服务不认识该槽位的宿主（dsh 0.2.2 之前）
-   那时官方 Menu 的项只有「前导图标 → 文案 → 尾部选中标记」三个槽，没有表达「悬停展开」的位置
-   因此这里补一个自己的行盒，文案侧 flex:1 吃掉余量，箭头被推到项的最右缘
-
-   这个行盒落在官方 .itemLabel 里
-   .itemLabel 是 flex 项（已被块化），且带 flex:1 / min-width:0 / 省略号
-   文字因此要在这里再包一层可收缩的槽
-   长文案省略的是文字本身，而不是把箭头压扁或挤出项外 */
-.menuLabel {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* 宿主自己画了行尾箭头时，本包这一枚退场
- *
- * dsh 0.2.2 起官方 MenuRow 会给 aria-haspopup="menu" 的项补一枚行尾箭头
- * 那枚是本项元素的直接子节点（与本包塞进 label 的这枚不同层），因此用 :has(> svg) 就能认出来
- * 只认子菜单父项：这一档的唯一直接 svg 子节点就是那枚箭头，其余槽位都套着自己的 span
- * 判据落在「那一格已经有字形」，不看宿主版本号：新版画了就退场，旧版没画就留着
- *
- * 两枚都不退场的后果是同一条目尾部并排两个箭头，行尾还会被多占一格 */
-.menuList [role='menuitem'][aria-haspopup='menu']:has(> svg) .menuArrow {
-  display: none;
-}
-
-.menuLabelText {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 箭头与官方项图标同一档色阶（tertiary），不抢文案的视觉权重，不参与伸缩，因此长文案省略的是文字而不是把箭头压扁 */
-.menuArrow {
-  flex: none;
-  color: var(--dsw-alias-label-tertiary);
-}
+/* 带二级菜单的一级项由官方 Menu 自己画行尾箭头，本包不再自绘，也不留对应的样式挂钩 */
 
 /* 二级面板改用不透明底色
  *

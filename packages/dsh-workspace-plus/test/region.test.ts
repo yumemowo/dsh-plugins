@@ -20,7 +20,7 @@ import {
 } from '../src/client/menus.tsx'
 import type { SessionRow } from '../src/client/data/types.ts'
 import { normalizeSnapshot } from '../src/client/remote.ts'
-import { menuLabelArrow, menuLabelText } from './menu-label.ts'
+import { menuLabelText } from './menu-label.ts'
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 
@@ -33,6 +33,7 @@ function row(id: string, title = id): SessionRow {
     running: false,
     runningSubagentCount: 0,
     completed: false,
+    failed: false,
     updatedAt: 0,
   }
 }
@@ -109,8 +110,6 @@ describe('buildSessionMenuItems', () => {
     const groupItem = items[0] as { label?: unknown; disabled?: boolean }
     expect(groupItem.disabled).toBe(true)
     // 候选为空时原语不把该项当子菜单父项（既不展开也不给 aria-haspopup）
-    // 此时画箭头就是在指一个展不开的菜单
-    expect(menuLabelArrow(groupItem.label)).toBeUndefined()
     expect(menuLabelText(groupItem.label)).toBe('移动到…')
   })
 })
@@ -379,9 +378,9 @@ describe('buildWorkspaceMenuItems with a parent-group entry', () => {
     })
 
     // 只有一个祖先时分组名本身就是唯一的坐标，不必再挂一个前缀
-    expect((single.submenu ?? []).map((item) => item.label)).toEqual(['前端'])
+    expect((single.submenu ?? []).map((item) => ('label' in item ? item.label : undefined))).toEqual(['前端'])
     // 两个祖先下都有同名分组，加上祖先名才分得清
-    expect((many.submenu ?? []).map((item) => item.label)).toEqual(['W1 / 前端', 'W2 / 前端'])
+    expect((many.submenu ?? []).map((item) => ('label' in item ? item.label : undefined))).toEqual(['W1 / 前端', 'W2 / 前端'])
   })
 
   it('encodes the target parent and group in the submenu id', () => {
@@ -442,7 +441,6 @@ describe('buildWorkspaceMenuItems with a parent-group entry', () => {
 
     // 没有可移入的目标时一级项禁用，而不是指一个展不开的菜单
     expect(item.disabled).toBe(true)
-    expect(menuLabelArrow(item.label)).toBeUndefined()
   })
 
   it('disables the entry when the only ancestor group is the one it sits in', () => {
@@ -459,7 +457,7 @@ describe('buildWorkspaceMenuItems with a parent-group entry', () => {
     expect(item.submenu).toEqual([])
   })
 
-  it('gives the entry a trailing arrow because it opens a submenu', () => {
+  it('hands the submenu to the native menu entry', () => {
     const item = buildParentGroupMenuItem({
       candidates: [
         { parentId: 'w1', parentLabel: 'W1', groups: [{ id: 'g1', label: '前端' }] },
@@ -468,7 +466,9 @@ describe('buildWorkspaceMenuItems with a parent-group entry', () => {
       ungroupLabel: '移出分组',
     })
 
-    expect(menuLabelArrow(item.label)).toBeDefined()
+    // 箭头由官方 Menu 原语按 submenu 自己画，条目只给裸文案
+    expect(typeof item.label).toBe('string')
+    expect(item.submenu?.map((entry) => entry.id)).toEqual(['pg:w1:g1'])
   })
 
   it('leaves the entry without the virtual-workspace icon', () => {
@@ -507,8 +507,8 @@ describe('buildVirtualWorkspaceMenuItem', () => {
 
     expect(item.id).toBe('move-virtual-workspace')
     expect(menuLabelText(item.label)).toBe('移动到…')
-    // 二级菜单只靠悬停展开，行尾箭头是菜单上唯一的可见提示
-    expect(menuLabelArrow(item.label)).toBeDefined()
+    // 二级菜单与行尾箭头都交给官方 Menu 原语，条目只给裸文案
+    expect(typeof item.label).toBe('string')
     expect(item.submenu?.map((entry) => entry.id)).toEqual([
       'create-virtual-workspace',
       'vw:wg1',
@@ -541,10 +541,10 @@ describe('buildVirtualWorkspaceMenuItem', () => {
     // 「点下去还要再填一次」，且不带图标（带图标会与上面带 `+` 的「新建分组」撞形）
     const create = item.submenu?.[0]
     expect(create?.id).toBe('create-virtual-workspace')
-    expect(create?.label).toBe('新建工作区分组')
-    expect(create?.icon).toBeUndefined()
+    expect(create !== undefined && 'label' in create ? create.label : undefined).toBe('新建工作区分组')
+    expect(create !== undefined && 'icon' in create ? create.icon : undefined).toBeUndefined()
     // 其余候选分组同样不带图标，因此子菜单里的标签左缘是对齐的
-    expect(item.submenu?.slice(1).every((entry) => entry.icon === undefined)).toBe(true)
+    expect(item.submenu?.slice(1).every((entry) => !('icon' in entry) || entry.icon === undefined)).toBe(true)
   })
 
   it('stays usable with no group at all because create leads the submenu', () => {
@@ -625,7 +625,7 @@ describe('flatSessionRows', () => {
     for (const item of rows) {
       byId[item.id] = {
         id: item.id,
-        displayTitle: item.id,
+      title: item.id, displayTitle: item.id,
         running: false,
         blank: item.blank === true,
         retainedBy: item.id === current ? { mainView: 1 } : {},
@@ -733,7 +733,7 @@ describe('straySessions', () => {
     for (const item of rows) {
       byId[item.id] = {
         id: item.id,
-        displayTitle: item.id,
+      title: item.id, displayTitle: item.id,
         running: false,
         blank: item.blank === true,
         retainedBy: item.id === current ? { mainView: 1 } : {},
@@ -834,7 +834,7 @@ describe('groupSessionsByWorkspace', () => {
     for (const item of rows) {
       byId[item.id] = {
         id: item.id,
-        displayTitle: item.displayTitle ?? item.id,
+      title: item.displayTitle ?? item.id, displayTitle: item.displayTitle ?? item.id,
         running: item.running === true,
         blank: item.blank === true,
         retainedBy: item.id === current ? { mainView: 1 } : {},
@@ -1029,7 +1029,7 @@ describe('session row identity', () => {
     for (const item of rows) {
       byId[item.id] = {
         id: item.id,
-        displayTitle: item.displayTitle ?? item.id,
+      title: item.displayTitle ?? item.id, displayTitle: item.displayTitle ?? item.id,
         running: false,
         blank: false,
         retainedBy: item.id === current ? { mainView: 1 } : {},
@@ -1086,7 +1086,7 @@ describe('session row identity', () => {
     const withChild = listStateOf([{ id: 'a' }])
     ;(withChild.byId as Record<string, unknown>)['child'] = {
       id: 'child',
-      displayTitle: 'child',
+      title: 'child', displayTitle: 'child',
       running: true,
       blank: false,
       retainedBy: {},

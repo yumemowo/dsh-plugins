@@ -72,7 +72,7 @@ const VIRTUAL_ID = 'vg-1'
 function summary(id: string, ageHours: number): Record<string, unknown> {
   return {
     id,
-    displayTitle: '会话 ' + id,
+      title: '会话 ' + id, displayTitle: '会话 ' + id,
     running: false,
     blank: false,
     retainedBy: {},
@@ -225,6 +225,7 @@ function rowsOf(workspaceId: string): SessionRow[] {
     running: false,
     runningSubagentCount: 0,
     completed: false,
+    failed: false,
     updatedAt: (SUMMARIES[id] as { updatedAt: number }).updatedAt,
   }))
 }
@@ -276,6 +277,7 @@ function outlineRows(focused: RootEntryAddress = ALL_ENTRIES): OutlineRow[] {
       running: false,
       runningSubagentCount: 0,
       completed: false,
+      failed: false,
       updatedAt: (SUMMARIES[id] as { updatedAt: number }).updatedAt,
     })),
     compareRows: compareSessionRows,

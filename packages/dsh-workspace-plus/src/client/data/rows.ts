@@ -9,7 +9,7 @@
  * 时间文案那样就会停在第一次算出的值上（见 docs/render-performance.md）
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { RegionLabels } from '../labels.ts'
 import type { SessionRow } from './types.ts'
 import { rowStatusDot, sessionStatuses } from './status.ts'
@@ -41,7 +41,7 @@ export function statusViewOfRow(
     statuses?.get(row.id as SessionId)?.pendingInteraction?.kind,
     labels,
   )
-  return { statuses: list, dot: rowStatusDot(row, list) }
+  return { statuses: list, dot: rowStatusDot(list) }
 }
 
 /**

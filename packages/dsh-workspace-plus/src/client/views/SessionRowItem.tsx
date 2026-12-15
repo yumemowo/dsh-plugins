@@ -133,6 +133,8 @@ export interface SessionRowItemProps extends Omit<SessionRowViewProps, ComputedH
   dragPlan?: ((sessionId: string) => DragPlan) | undefined
   /** 官方会话操作与文案 */
   official: OfficialSessionActions
+  /** 当前对端能不能对这个会话调某个动作；缺省表示不额外限制 */
+  useSessionAccess?: ((sessionId: string, action: string) => boolean) | undefined
   /**
    * 分叉项是否由本包接管
    *
@@ -225,6 +227,7 @@ function SessionRowItemView({
   grouping,
   dragPlan,
   official,
+  useSessionAccess,
   forkFollowsSourceGroup,
   card,
   registry,
@@ -235,6 +238,12 @@ function SessionRowItemView({
 }: SessionRowItemProps): ReactElement {
   const { labels } = useLocale()
   const { dndRowProps } = useDnd()
+  // 自有动作也按官方访问 Hook 门控：置顶、双击改名各自问对应的端点，缺省表示不限制
+  const pinned = rowProps.pinned === true
+  const canTogglePin =
+    useSessionAccess === undefined ||
+    useSessionAccess(row.id, pinned ? 'workspace/unpinSession' : 'workspace/pinSession')
+  const canRename = useSessionAccess === undefined || useSessionAccess(row.id, 'session/rename')
   const [menuOpen, setMenuOpen] = useState(false)
   const [renameDraft, setRenameDraft] = useState<string | null>(null)
 
@@ -257,7 +266,7 @@ function SessionRowItemView({
       })
 
   const leadingItems =
-    row.blank || rowProps.onTogglePin === undefined
+    row.blank || rowProps.onTogglePin === undefined || !canTogglePin
       ? []
       : [
           buildSessionPinItem({
@@ -338,12 +347,12 @@ function SessionRowItemView({
    * 记忆一份：行级 memo 按引用比对 props，每次渲染新建的闭包会让它整行失效
    */
   const renameRequest = useMemo(
-    () => (row.blank
+    () => (row.blank || !canRename
       ? undefined
       : (): void => {
           setRenameDraft(row.title)
         }),
-    [row.blank, row.title],
+    [row.blank, row.title, canRename],
   )
 
   // 两种面板任一开着都算「行上有面板」，卡片与行尾锚点的显隐都据它让位
@@ -381,7 +390,12 @@ function SessionRowItemView({
     }
   }, [dnd, drag.onDragStart, drag.onDragEnd])
 
-  const shownTitle = rowProps.title ?? labels.newSession
+  const shownTitle =
+    rowProps.title === null
+      ? labels.newSession
+      : rowProps.title === ''
+        ? labels.untitled
+        : rowProps.title
   // 条目要等打开才解析，因此不能只看眼下有几条：那样第一条右键都点不到
   // 空白会话没有会话可操作，官方对它整条省略号都不渲染，因此它也不靠注册表撑起入口
   const hasMenu = !row.blank
@@ -414,6 +428,7 @@ function SessionRowItemView({
       onContextMenu={contextMenu.onContextMenu}
       // 双击标题是重命名的第二个入口，与菜单项落到同一个对话框
       onRenameRequest={renameRequest}
+      onTogglePin={canTogglePin ? rowProps.onTogglePin : undefined}
       // 行首与行尾的占用者：空白会话那两格本来就是空的，不挂
       leadingSlot={row.blank ? undefined : rowSlots.render(ROW_SLOTS.leading, { sessionId: row.id }, standardHooks)}
       trailingSlot={row.blank ? undefined : rowSlots.render(ROW_SLOTS.trailing, { sessionId: row.id }, standardHooks)}
@@ -435,7 +450,7 @@ function SessionRowItemView({
               <button
                 type="button"
                 className={rowsStyles.rowAction}
-                aria-label={labels.sessionActions(row.title)}
+                aria-label={labels.sessionActions(shownTitle)}
                 // 面板开着时行要留住这一格：锚点只靠 :hover 显示，指针一旦移开按钮就会消失
                 // 样式按这个属性选档，不再另给行挂一个开合标记
                 aria-expanded={menuOpen}

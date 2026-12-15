@@ -13,26 +13,37 @@ import type {
   SessionSummary,
 } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SessionRow } from './types.ts'
 
-/** 会话是否为子代理来源，侧边栏不展示这些行 */
-function isSubagent(summary: SessionSummary): boolean {
-  return summary.origin === 'subagent'
+/** 会话是否为侧边栏不展示的来源：子代理与侧栏会话都不进列表 */
+function isHiddenOrigin(summary: SessionSummary): boolean {
+  return summary.origin === 'subagent' || summary.origin === 'side'
 }
 
 /**
- * 当前选中的会话
+ * 当前选中的会话在列表里对应的那一行
  *
  * 选中事实落在会话自己的保留计数上
- * 官方 `mainSessionId` 读的就是这一格：被主视图保留的那个会话就是当前会话
- * @returns 当前会话 id，没有选中时为 undefined
+ * 主视图显示 subagent 或 side 会话时，侧边栏高亮最近的可见祖先：沿 parentId 上溯，遇到缺失父级或环形谱系即停
+ * @returns 当前行会话 id，没有选中时为 undefined
  */
-export function mainSessionId(sessions: SessionListState): string | undefined {
-  for (const summary of Object.values(sessions.byId)) {
-    if ((summary.retainedBy?.mainView ?? 0) > 0) return String(summary.id)
+export function currentRowSessionId(sessions: SessionListState): string | undefined {
+  let current = Object.values(sessions.byId).find(
+    (summary) => (summary.retainedBy?.mainView ?? 0) > 0,
+  )
+  const seen = new Set<string>()
+  while (
+    (current?.origin === 'subagent' || current?.origin === 'side') &&
+    current.parentId !== undefined &&
+    !seen.has(String(current.id))
+  ) {
+    seen.add(String(current.id))
+    const parent = sessions.byId[current.parentId]
+    if (parent === undefined) break
+    current = parent
   }
-  return undefined
+  return current === undefined ? undefined : String(current.id)
 }
 
 /**
@@ -50,7 +61,7 @@ export function isSessionVisible(
   current: string | undefined,
   archived: ReadonlySet<string>,
 ): boolean {
-  if (isSubagent(summary)) return false
+  if (isHiddenOrigin(summary)) return false
   if (archived.has(String(summary.id))) return false
   return summary.blank !== true || String(summary.id) === current
 }
@@ -111,13 +122,39 @@ function rowFacts(
   sessions: SessionListState,
   statuses: SessionStatusSnapshot,
   summary: SessionSummary,
-): Pick<SessionRow, 'running' | 'runningSubagentCount' | 'completed'> {
+): Pick<SessionRow, 'running' | 'runningSubagentCount' | 'completed' | 'failed'> {
   const status = statuses.get(summary.id)
   return {
     running: status?.running ?? summary.running === true,
     runningSubagentCount: runningChildCount(sessions, statuses, String(summary.id)),
     completed: status?.completionUnread === true,
+    failed: status?.completionFailed === true,
   }
+}
+
+/** 从投影值里取一个字符串字段，形状不对时退回 undefined */
+function projectedString(values: unknown, key: string): string | undefined {
+  if (values === undefined || values === null) return undefined
+  const value = Reflect.get(values as object, key)
+  return typeof value === 'string' ? value : undefined
+}
+
+/**
+ * 一个会话实际工作的目录
+ *
+ * 与官方 `selectSessionDirectory` 同口径：先读宿主投影的 `workingDirectory`（列表投影面，再读摘要保留的那一份），最后退回摘要里的 `cwd`
+ * 行上显示的是会话工作所在的 checkout，分组归属仍看工作区头部登记的原始项目目录
+ */
+export function sessionDirectory(
+  sessions: SessionListState,
+  sessionId: string,
+): string | undefined {
+  const id = sessionId as never
+  return (
+    projectedString(sessions.projectionsBySession?.[id]?.values, 'workingDirectory') ??
+    projectedString(sessions.byId[id]?.projectionValues, 'workingDirectory') ??
+    sessions.byId[id]?.cwd
+  )
 }
 
 /** 把一个会话摘要投影成渲染行，输入未变时复用上一次的对象 */
@@ -127,6 +164,7 @@ export function toSessionRow(
   summary: SessionSummary,
 ): SessionRow {
   const facts = rowFacts(sessions, statuses, summary)
+  const directory = sessionDirectory(sessions, String(summary.id))
   const cached = rowCache.get(summary)
   // 动态事实可能由别的会话决定，与摘要本身不同步地变化，因此一并比对
   if (
@@ -134,7 +172,8 @@ export function toSessionRow(
     cached.running === facts.running &&
     cached.runningSubagentCount === facts.runningSubagentCount &&
     cached.completed === facts.completed &&
-    cached.cwd === summary.cwd
+    cached.failed === facts.failed &&
+    cached.cwd === directory
   ) {
     return cached
   }
@@ -143,12 +182,13 @@ export function toSessionRow(
   const row: SessionRow = {
     id: String(summary.id),
     // 空白会话不进搜索、也不显示标题：与官方 `sessionTitle` 一样取空串，由渲染期套语言包的「新会话」固定名
-    title: blank ? '' : summary.displayTitle,
+    // 存储的标题去掉首尾空白；未命名（空串）由渲染期套语言包的「未命名」固定名，不再回落到目录名或 id
+    title: blank ? '' : (summary.title?.trim() ?? ''),
     blank,
     ...facts,
     updatedAt: summary.updatedAt,
     // 空路径与没有路径在这里是同一件事：卡片不显示一行空白的目录
-    ...(summary.cwd === undefined || summary.cwd === '' ? {} : { cwd: summary.cwd }),
+    ...(directory === undefined || directory === '' ? {} : { cwd: directory }),
   }
   rowCache.set(summary, row)
   return row
@@ -169,7 +209,7 @@ function visibilityInput(
   return {
     byId: sessions.byId as Record<string, SessionSummary | undefined>,
     archived: new Set(archivedSessionIds.map(String)),
-    current: mainSessionId(sessions),
+    current: currentRowSessionId(sessions),
   }
 }
 

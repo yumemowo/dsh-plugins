@@ -15,7 +15,7 @@ import { RegionLocaleProvider } from '../src/client/hooks/useLocale.ts'
 import { DndProvider } from '../src/client/hooks/useDnd.ts'
 import { regionLabels } from '../src/client/labels.ts'
 import { regionTranslate, sidebarTranslate, translateWith, workspaceTranslate } from './locale-stub.ts'
-import { menuLabelArrow, menuLabelText } from './menu-label.ts'
+import { menuLabelText } from './menu-label.ts'
 import { snapshot } from './snapshot-stub.ts'
 import { ExpansionProvider } from '../src/client/hooks/useExpansion.ts'
 import { SessionScopesProvider } from '../src/client/hooks/useSessionScopes.ts'
@@ -35,8 +35,8 @@ import { viewModeProps } from './viewMode-stub.ts'
  * 测试替身把 Menu 渲染成 null，因此按 props 形状识别菜单元素而不下钻
  */
 const internals = (React as unknown as {
-  __SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED: { ReactCurrentDispatcher: { current: unknown } }
-}).__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED
+  __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { H: unknown }
+}).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
 
 const dispatcher = {
   useState: (initial: unknown) => [typeof initial === 'function' ? (initial as () => unknown)() : initial, () => {}],
@@ -185,14 +185,14 @@ function render(
     const el = n as React.ReactElement & { type: unknown; props: Record<string, unknown> }
     // 文案提供者：替身的 useContext 直接读 `_currentValue`，因此进入时写、退出时还原
     // 真实 react-dom 会自己做这件事，这条分支只服务本文件那套手写 dispatcher
-    const provider = el.type as { $$typeof?: symbol; _context?: { _currentValue?: unknown } } | undefined
+    const provider = el.type as { $$typeof?: symbol; _currentValue?: unknown } | undefined
     if (
       provider !== null &&
       typeof provider === 'object' &&
-      provider.$$typeof === Symbol.for('react.provider') &&
-      provider._context !== undefined
+      provider.$$typeof === Symbol.for('react.context') &&
+      'Provider' in provider
     ) {
-      const context = provider._context
+      const context = provider as unknown as { _currentValue?: unknown }
       const prev = context._currentValue
       context._currentValue = el.props['value']
       try {
@@ -224,7 +224,7 @@ function render(
       }
       // 测试替身把 Menu 渲染成 null，因此按 props 形状识别，而不是函数名
       // 右键菜单与按钮菜单都是 Menu，靠锚点区分：右键那一份锚点在指针处
-      // 按契约传 anchor={null} 并由 getAnchorRect 定位，两者因此不会混进同一个桶
+      // 按契约传 anchor={null} 并由 anchorPoint 定位，两者因此不会混进同一个桶
       if (Array.isArray(el.props.items) && el.props.anchor !== undefined) {
         if (el.props.anchor === null) out.contextMenus?.push(el)
         else out.menus.push(el)
@@ -241,8 +241,8 @@ function render(
         walk(el.props.anchor)
         return
       }
-      const prev = internals.ReactCurrentDispatcher.current
-      internals.ReactCurrentDispatcher.current = active
+      const prev = internals.H
+      internals.H = active
       // enter 按内层函数分桶，memo 对象的身份在内层组件每次渲染时都是同一个
       // 用 type 或内层函数都不影响本测试的状态分桶，但保持一致更直白
       const leave = enter?.(type)
@@ -251,7 +251,7 @@ function render(
         rendered = (type as (p: unknown) => unknown)(el.props)
       } finally {
         leave?.()
-        internals.ReactCurrentDispatcher.current = prev
+        internals.H = prev
       }
       walk(rendered)
       return
@@ -465,15 +465,7 @@ function menuIdsOf(menu: unknown): string[] {
   return ((menu as { props: { items: { id: string }[] } }).props.items).map((item) => item.id)
 }
 
-/** 从菜单元素上读定位矩形，菜单未打开时原语拿到 null，据此保持隐藏 */
-function contextMenuAnchorRect(out: { contextMenus?: unknown[] }): unknown {
-  const menu = (out.contextMenus ?? [])[0] as
-    | { props: { getAnchorRect?: () => unknown } }
-    | undefined
-  return menu?.props.getAnchorRect?.() ?? null
-}
-
-/** 从菜单元素上读新版原语要的定位点，菜单未打开时为 undefined */
+/** 从菜单元素上读原语要的定位点，菜单未打开时为 undefined */
 function contextMenuAnchorPoint(out: { contextMenus?: unknown[] }): unknown {
   const menu = (out.contextMenus ?? [])[0] as
     | { props: { anchorPoint?: unknown } }
@@ -546,6 +538,7 @@ function sessionRowNode(options: {
       running: false,
       runningSubagentCount: 0,
       completed: false,
+      failed: false,
       updatedAt: 0,
     },
     title: '会话一',
@@ -675,6 +668,7 @@ function renderWorkspaceSection(expanded: boolean, looseCount = 1) {
     running: false,
     runningSubagentCount: 0,
     completed: false,
+    failed: false,
     updatedAt: 0,
   }))
   const props: WorkspaceSectionProps = {
@@ -804,7 +798,7 @@ function props(
   const byId: Record<string, unknown> = {
     a: {
       id: 'a',
-      displayTitle: 'A',
+      title: 'A', displayTitle: 'A',
       running: false,
       blank: false,
       retainedBy: {},
@@ -812,7 +806,7 @@ function props(
     },
     orphan: {
       id: 'orphan',
-      displayTitle: 'Orphan',
+      title: 'Orphan', displayTitle: 'Orphan',
       running: false,
       blank: false,
       retainedBy: {},
@@ -824,7 +818,7 @@ function props(
   if (options.blankCurrent === true) {
     byId['blank'] = {
       id: 'blank',
-      displayTitle: 'w1',
+      title: 'w1', displayTitle: 'w1',
       running: false,
       blank: true,
       // 主视图保留计数就是「当前选中」这一事实（官方 mainSessionId 读它）
@@ -1154,7 +1148,7 @@ describe('WorkspaceGroupsRegion render', () => {
     ])
   })
 
-  it('marks only the entries that really open a submenu with a trailing arrow', () => {
+  it('hands only the entries that really open a submenu a submenu list', () => {
     // 区域里那一行工作区菜单：「移动到…」带二级菜单，其余项不带
     const region = { menus: [] as unknown[], text: [] as string[] }
     render(React.createElement(WorkspaceGroupsRegion, props(true)), region)
@@ -1167,10 +1161,10 @@ describe('WorkspaceGroupsRegion render', () => {
         'new-group,rename,separator-virtual-workspace,move-virtual-workspace,separator-delete,delete',
     )
     const workspaceItems = (
-      workspaceMenu as { props: { items: { id?: string; label?: unknown }[] } }
+      workspaceMenu as { props: { items: { id?: string; submenu?: unknown[] }[] } }
     ).props.items
     expect(
-      workspaceItems.filter((item) => menuLabelArrow(item.label) !== undefined).map((i) => i.id),
+      workspaceItems.filter((item) => (item.submenu?.length ?? 0) > 0).map((i) => i.id),
     ).toEqual(['move-virtual-workspace'])
 
     // 会话行的「移动到…」项：候选分组非空时带箭头
@@ -1180,22 +1174,25 @@ describe('WorkspaceGroupsRegion render', () => {
       grouped,
     )
     const groupItems = (
-      grouped.menus[0] as { props: { items: { id?: string; label?: unknown }[] } }
+      grouped.menus[0] as { props: { items: { id?: string; submenu?: unknown[] }[] } }
     ).props.items
     expect(
-      groupItems.filter((item) => menuLabelArrow(item.label) !== undefined).map((i) => i.id),
+      groupItems.filter((item) => (item.submenu?.length ?? 0) > 0).map((i) => i.id),
     ).toEqual(['group'])
   })
 
-  it('keeps the arrow off a submenu parent whose submenu is empty', () => {
+  it('leaves the submenu list empty when there is nothing to move to', () => {
     // 会话已在唯一分组里时候选为空，原语不把该项当子菜单父项，既不展开
-    // 也不给 aria-haspopup，此时箭头会在指一个展不开的菜单
+    // 也不给 aria-haspopup，行尾因此不会出现指向空菜单的箭头
     const out = { menus: [] as unknown[], text: [] as string[] }
     render(sessionRowNode({ grouping: true }), out)
 
-    const items = (out.menus[0] as { props: { items: { id?: string; label?: unknown }[] } }).props
-      .items
-    expect(items.every((item) => menuLabelArrow(item.label) === undefined)).toBe(true)
+    const items = (
+      out.menus[0] as { props: { items: { id?: string; submenu?: unknown[]; disabled?: boolean }[] } }
+    ).props.items
+    const groupItem = items.find((item) => item.id === 'group')
+    expect(groupItem?.submenu).toEqual([])
+    expect(groupItem?.disabled).toBe(true)
   })
 
   it('omits the official actions from every row menu', () => {
@@ -1884,6 +1881,7 @@ describe('hover cards', () => {
         running: false,
         runningSubagentCount: 0,
         completed: false,
+        failed: false,
         updatedAt: 0,
       },
       title: '会话一',
@@ -1933,6 +1931,7 @@ describe('hover cards', () => {
         running: false,
         runningSubagentCount: 0,
         completed: false,
+        failed: false,
         updatedAt: 0,
       },
       title: '会话一',
@@ -2342,13 +2341,6 @@ describe('row context menu', () => {
     expect(flags.stopped).toBe(true)
 
     // 落点即指针处，面板因此贴着鼠标而不是行的某个锚点
-    expect(contextMenuAnchorRect({ contextMenus: [openMenu(after)] })).toEqual({
-      left: 120,
-      top: 240,
-      right: 120,
-      bottom: 240,
-    })
-    // 同一份落点也要以新版原语的形状给出：dsh 0.2.2 起改读 anchorPoint，只给矩形会让面板落到视口原点
     expect(contextMenuAnchorPoint({ contextMenus: [openMenu(after)] })).toEqual({ x: 120, y: 240 })
   })
 
@@ -2357,26 +2349,18 @@ describe('row context menu', () => {
     // 而不是被丢到窗口左上角
     const { after } = rightClick(region(), 'workspaceHead')
 
-    expect(contextMenuAnchorRect({ contextMenus: [openMenu(after)] })).toEqual({
-      left: 4,
-      top: 8,
-      right: 40,
-      bottom: 30,
-    })
-    // 新版原语取矩形左上角当定位点，因此同样落在行旁
+    // 没有指针坐标时取行的左上角当定位点
     expect(contextMenuAnchorPoint({ contextMenus: [openMenu(after)] })).toEqual({ x: 4, y: 8 })
   })
 
-  it('positions the panel for both the old and the new menu primitive', () => {
-    // 两份 prop 必须并存：各版本原语只认自己那一份，缺任一份都会让那一侧落到视口原点
+  it('omits the anchor point while the panel is closed', () => {
     const closed = rightClick(region(), 'workspaceHead')
     const closedMenu = (closed.before.contextMenus ?? []).find(
       (menu) => (menu as { props: { open: boolean } }).props.open === false,
     )
     expect(closedMenu).toBeDefined()
-    // 关着时两份都给 undefined / null：原语据此不渲染面板，也不会留一个停在旧落点的空面板
+    // 关着时不给落点：原语据此不渲染面板，也不会留一个停在旧落点的空面板
     expect(contextMenuAnchorPoint({ contextMenus: [closedMenu] })).toBeUndefined()
-    expect(contextMenuAnchorRect({ contextMenus: [closedMenu] })).toBeNull()
   })
 
   it('keeps the row menu items and adds only the new-session entry', () => {

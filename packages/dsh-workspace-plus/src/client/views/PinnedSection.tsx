@@ -30,7 +30,7 @@ import { IconTriangleRightFillRegular } from '../runtime.ts'
 import { statusViewOfRow } from '../data/rows.ts'
 import type { PinnedEntry } from '../data/pinned.ts'
 import { DEFAULT_EXPAND_MOTION, expandMotionVars } from '../utils/expandMotion.ts'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { useDnd } from '../hooks/useDnd.ts'
 import { useHoverCapable } from '../hooks/useHoverCapable.ts'
 import { useLocale } from '../hooks/useLocale.ts'
@@ -83,6 +83,8 @@ export interface PinnedSectionProps {
   rowSlots: RowSlotFace
   /** 交给行级子插槽占用者的全局标准 hook */
   standardHooks: StandardHooks
+  /** 当前对端能不能对这个会话调某个动作 */
+  useSessionAccess?: ((sessionId: string, action: string) => boolean) | undefined
   onOpenSession: (sessionId: string) => void
   /** 会话行状态快照，与列表里的行取同一份 */
   statuses: SessionStatusSnapshot
@@ -149,6 +151,7 @@ export function PinnedSection({
   menuIcon,
   rowSlots,
   standardHooks,
+  useSessionAccess,
   onOpenSession,
   statuses,
   zoneKey,
@@ -270,6 +273,7 @@ export function PinnedSection({
               menuIcon={menuIcon}
               rowSlots={rowSlots}
               standardHooks={standardHooks}
+              useSessionAccess={useSessionAccess}
               onOpenSession={onOpenSession}
               buildDragPlan={buildDragPlan}
             />
@@ -306,6 +310,7 @@ function PinnedRow({
   menuIcon,
   rowSlots,
   standardHooks,
+  useSessionAccess,
   onOpenSession,
   buildDragPlan,
 }: {
@@ -322,6 +327,7 @@ function PinnedRow({
   menuIcon: ((key: string) => ReactNode) | undefined
   rowSlots: RowSlotFace
   standardHooks: StandardHooks
+  useSessionAccess?: ((sessionId: string, action: string) => boolean) | undefined
   onOpenSession: (sessionId: string) => void
   buildDragPlan: ((sessionId: string) => DragPlan) | undefined
 }): ReactElement {
@@ -345,6 +351,7 @@ function PinnedRow({
       onTogglePin={onTogglePin}
       onOpenSession={onOpenSession}
       dragPlan={buildDragPlan}
+      useSessionAccess={useSessionAccess}
     />
   )
 }

@@ -19,7 +19,7 @@
  */
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceListPhase, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactElement, RefObject } from 'react'
@@ -45,7 +45,7 @@ import {
   flatRowsInFocus,
   flatSessionRows,
   groupSessionsByWorkspace,
-  mainSessionId,
+  currentRowSessionId,
   settlingSessionIds,
   straySessions,
 } from '../data/sessions.ts'
@@ -189,11 +189,11 @@ interface RegionUiState {
   /** 下拉菜单的开合，菜单面板与触发器分处两个组件，状态因此留在这一层 */
   pickerOpen: boolean
   setPickerOpen: (next: boolean | ((open: boolean) => boolean)) => void
-  pickerTrigger: RefObject<HTMLButtonElement>
+  pickerTrigger: RefObject<HTMLButtonElement | null>
   /** 视图选项面板的开合与触发器，与下拉菜单同一套分工 */
   viewOptionsOpen: boolean
   setViewOptionsOpen: (next: boolean | ((open: boolean) => boolean)) => void
-  viewOptionsTrigger: RefObject<HTMLButtonElement>
+  viewOptionsTrigger: RefObject<HTMLButtonElement | null>
   /** 从搜索结果打开、等待滚进可视区的那一行，滚动完成后由行自己回报清除 */
   revealSessionId: string | undefined
   setRevealSessionId: (next: string | undefined | ((current: string | undefined) => string | undefined)) => void
@@ -1574,7 +1574,10 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
   // 搜索状态留在这里而不是 header 内部，窄栏入口要触发宽栏输入框的聚焦
   // 这一跨形态的联动需要一个共同宿主
   const search = useSearch(wide, expandSidebar)
-  const currentSessionId = mainSessionId(sessions)
+  const currentSessionId =
+    props.usePanelInfo !== undefined && props.usePanelInfo((info) => info.activePanelId !== null)
+      ? undefined
+      : currentRowSessionId(sessions)
 
   // 行尾相对时间的基准时刻。官方在渲染时直接取 Date.now()（没有任何 ticker）
   // 这里取同一做法：时间文案的精度是分钟级，跟着别的重渲染刷新足够
@@ -1911,6 +1914,7 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
     menuIcon: props.menuIcon,
     rowSlots: props.rowSlots(),
     standardHooks,
+    useSessionAccess: props.useSessionAccess,
     revealSessionId: ui.revealSessionId,
     acknowledgeReveal: ui.acknowledgeReveal,
     openSession,
@@ -1957,6 +1961,7 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
     // 三段共用同一个比较器：不置顶时名次为空表，比较结果与不置顶时相同
     compareRows,
     alwaysVisibleSessionIds,
+    useWorkspaceAccess: props.useWorkspaceAccess,
   }
 
   /**
@@ -2056,6 +2061,7 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
             menuIcon={props.menuIcon}
             rowSlots={props.rowSlots()}
             standardHooks={standardHooks}
+            useSessionAccess={props.useSessionAccess}
             onOpenSession={openSession}
             statuses={statusSnapshot}
             zoneKey={PINNED_KEY}

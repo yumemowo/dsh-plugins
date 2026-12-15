@@ -42,7 +42,7 @@ export interface FloatingPanelOptions {
 }
 
 export interface FloatingPanel {
-  panelRef: RefObject<HTMLDivElement>
+  panelRef: RefObject<HTMLDivElement | null>
   /** 落点，首次渲染还没量过时为 null，调用方据此先藏起来 */
   rect: PanelRect | null
   /** 取消一次待关闭：指针回到触发器或面板上 */

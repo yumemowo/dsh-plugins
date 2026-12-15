@@ -10,7 +10,7 @@ import type { SessionStatusLabels } from '../labels.ts'
 import type { SessionRow } from './types.ts'
 
 /** 官方状态点原语认识的状态，空闲在行上不画点，卡片里按官方仍列一条 */
-export type StatusState = 'ongoing' | 'done' | 'warning'
+export type StatusState = 'ongoing' | 'done' | 'warning' | 'error' | 'idle'
 
 /** 一个会话行要显示的状态位 */
 export interface SessionStatus {
@@ -66,31 +66,34 @@ export function sessionStatuses(
       : { state: 'ongoing', label: labels.subagentsRunning(row.runningSubagentCount) }
   const pending = pendingKind === undefined ? undefined : pendingStatus(pendingKind, labels)
 
-  if (pending !== undefined) return subagents === undefined ? [pending] : [pending, subagents]
+  const completion: SessionStatus = row.failed
+    ? { state: 'error', label: labels.failed }
+    : { state: 'done', label: labels.unread }
+  const unread: SessionStatus[] = row.completed ? [completion] : []
+  if (pending !== undefined) return subagents === undefined ? [pending, ...unread] : [pending, subagents, ...unread]
   if (row.running) {
     const running: SessionStatus = { state: 'ongoing', label: labels.running }
-    return subagents === undefined ? [running] : [running, subagents]
+    return subagents === undefined ? [running, ...unread] : [running, subagents, ...unread]
   }
-  if (subagents !== undefined) return [subagents]
-  if (row.completed) return [{ state: 'done', label: labels.completed }]
-  return [{ state: 'done', label: labels.idle }]
+  if (subagents !== undefined) return [subagents, ...unread]
+  if (row.completed) return [completion]
+  return [{ state: 'idle', label: labels.idle }]
 }
 
 /**
  * 推导行首那个状态点
  *
- * 空闲不画点（没有要提醒的事），槽位留空因此标题不位移，完成态仍是官方的绿色提醒点，照常画
- * 判据与官方 `SessionNodeItem` 的 `showStatus` 相同
+ * 空闲不画点（没有要提醒的事），槽位留空因此标题不位移，未读的完成提醒照常画
+ * 判据与官方 `SessionNodeItem` 的 `showStatus` 相同：主状态不是空闲就画
  * @param statuses - 该行当前的全部状态，取自 {@link sessionStatuses}
  * @returns 要显示的状态位，空闲时返回 undefined
  */
 export function rowStatusDot(
-  row: SessionRow,
   statuses: readonly SessionStatus[],
 ): SessionStatus | undefined {
   const primary = statuses[0]
   if (primary === undefined) return undefined
-  return primary.state !== 'done' || row.completed ? primary : undefined
+  return primary.state !== 'idle' ? primary : undefined
 }
 
 /**

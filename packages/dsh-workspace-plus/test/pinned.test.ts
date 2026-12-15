@@ -23,7 +23,7 @@ function listState(
   for (const item of rows) {
     byId[item.id] = {
       id: item.id,
-      displayTitle: item.id,
+      title: item.id, displayTitle: item.id,
       running: false,
       blank: item.blank === true,
       retainedBy: item.id === current ? { mainView: 1 } : {},
@@ -36,7 +36,7 @@ function listState(
 
 /** 造一行会话渲染数据，供比较器的用例使用 */
 function row(id: string, updatedAt = 0, blank = false): SessionRow {
-  return { id, title: id, blank, running: false, runningSubagentCount: 0, completed: false, updatedAt }
+  return { id, title: id, blank, running: false, runningSubagentCount: 0, completed: false, failed: false, updatedAt }
 }
 
 describe('pinnedEntries', () => {

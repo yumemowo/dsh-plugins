@@ -86,7 +86,7 @@ export interface ViewOptionsMenuProps {
   /** 菜单是否打开，开合状态由持有触发器的 header 持有 */
   open: boolean
   /** 触发器元素，面板贴它的下缘展开 */
-  triggerRef: RefObject<HTMLElement>
+  triggerRef: RefObject<HTMLElement | null>
   /** 另一组设置：子工作区嵌套开关。它是分组元数据，随快照往返，因此仍由区域容器下发 */
   nesting: {
     /** 当前是否开启 */

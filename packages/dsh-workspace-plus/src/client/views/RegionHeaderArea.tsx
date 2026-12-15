@@ -57,13 +57,13 @@ export interface RegionHeaderLayout {
 export interface RegionHeaderOverlays {
   picker: {
     open: boolean
-    triggerRef: RefObject<HTMLButtonElement>
+    triggerRef: RefObject<HTMLButtonElement | null>
     onToggle: () => void
     onClose: () => void
   }
   viewOptions: {
     open: boolean
-    triggerRef: RefObject<HTMLButtonElement>
+    triggerRef: RefObject<HTMLButtonElement | null>
     onToggle: () => void
     onClose: () => void
   }

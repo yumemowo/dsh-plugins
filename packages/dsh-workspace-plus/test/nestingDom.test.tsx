@@ -16,7 +16,7 @@ import { viewModeProps, viewModeStoreStub, storeViewModeProps } from './viewMode
 
 // 对话框与按钮在基线替身里渲染成 null，而「关闭前先确认」这条路径必须看得到名单
 // 这里按 pickerDom 的同一套做法把它们渲染成可断言的真实结构
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', async (importOriginal) => {
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) => {
   const base = (await importOriginal()) as Record<string, unknown>
   const h = React.createElement
   return {
@@ -97,7 +97,7 @@ function props(overrides: Partial<WorkspaceGroupsProps> = {}): WorkspaceGroupsPr
   const created = new Date(2026, 0, 1, 0, 0).toISOString()
   const byId: Record<string, unknown> = {
     // `a` 设成运行中：状态指示器只在有状态时渲染，这次要断言它的字形与落点
-    a: { id: 'a', displayTitle: '修复登录超时', running: true, blank: false, retainedBy: {}, updatedAt: 1_000 },
+    a: { id: 'a', title: '修复登录超时', displayTitle: '修复登录超时', running: true, blank: false, retainedBy: {}, updatedAt: 1_000 },
   }
   const view = (workspaceId: string, path: string, title: string) => ({
     workspaceId,
@@ -1329,7 +1329,7 @@ describe('nested sub-workspaces in a real DOM', () => {
     // 桶只在真有无所属工作区的会话时才渲染，因此这里补一条挂在不存在的工作区上的会话
     const store = viewModeStoreStub()
     const byId = {
-      orphan: { id: 'orphan', displayTitle: '无主会话', blank: false, retainedBy: {}, updatedAt: 1_000 },
+      orphan: { id: 'orphan', title: '无主会话', displayTitle: '无主会话', blank: false, retainedBy: {}, updatedAt: 1_000 },
     }
     const { container, root } = await mount({
       ...storeViewModeProps(store),

@@ -23,8 +23,8 @@ import { viewModeProps, viewModeStoreStub, storeViewModeProps } from './viewMode
 /** 造一份注入面完整、含一条归组会话与一条无所属会话的数据 */
 function props(wide = true): WorkspaceGroupsProps {
   const byId: Record<string, unknown> = {
-    a: { id: 'a', displayTitle: '修复登录超时', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
-    orphan: { id: 'orphan', displayTitle: 'Orphan', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
+    a: { id: 'a', title: '修复登录超时', displayTitle: '修复登录超时', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
+    orphan: { id: 'orphan', title: 'Orphan', displayTitle: 'Orphan', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
   }
   const workspaces = [
     {
@@ -355,6 +355,7 @@ describe('search in a real DOM', () => {
     for (const id of listIds) {
       byId[id] = {
         id,
+        title: id === 'target' ? '被折起来的老会话' : `会话 ${id}`,
         displayTitle: id === 'target' ? '被折起来的老会话' : `会话 ${id}`,
         running: false,
         blank: false,

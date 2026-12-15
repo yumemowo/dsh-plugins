@@ -20,7 +20,7 @@ import { viewModeProps } from './viewMode-stub.ts'
  * 本包接替区域后那份请求没人读，因此它们由本包实现，注册表交来的同 id 条目排掉
  */
 
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', async (importOriginal) => {
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) => {
   const base = (await importOriginal()) as Record<string, unknown>
   const h = React.createElement
   return {

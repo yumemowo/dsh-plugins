@@ -16,7 +16,7 @@ function listState(ids: string[]): SessionListState {
   for (const id of ids) {
     byId[id] = {
       id,
-      displayTitle: id,
+      title: id, displayTitle: id,
       running: false,
       blank: false,
       agentAvailable: false,

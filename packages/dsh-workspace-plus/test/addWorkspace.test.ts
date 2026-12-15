@@ -21,10 +21,8 @@ import { regionTranslate, sidebarTranslate, workspaceTranslate } from './locale-
  * 断言错误框真的开了
  */
 const internals = (React as unknown as {
-  __SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED: {
-    ReactCurrentDispatcher: { current: unknown }
-  }
-}).__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED
+  __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: { H: unknown }
+}).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE
 
 /**
  * 造一个跨次渲染保留状态的 dispatcher
@@ -82,8 +80,8 @@ interface Rendered {
  * 因为测试替身把它渲染成 null，调用之后就再也读不到 title / footer
  */
 function renderTree(node: unknown, dispatcher: unknown, out: Rendered): void {
-  const prev = internals.ReactCurrentDispatcher.current
-  internals.ReactCurrentDispatcher.current = dispatcher
+  const prev = internals.H
+  internals.H = dispatcher
   const walk = (n: unknown): void => {
     if (n === null || n === undefined || typeof n === 'boolean') return
     if (typeof n === 'string' || typeof n === 'number') return
@@ -94,14 +92,14 @@ function renderTree(node: unknown, dispatcher: unknown, out: Rendered): void {
     if (!React.isValidElement(n)) return
     const el = n as React.ReactElement & { type: unknown; props: Record<string, unknown> }
     // 文案提供者：替身的 useContext 直接读 `_currentValue`，因此进入时写、退出时还原
-    const provider = el.type as { $$typeof?: symbol; _context?: { _currentValue?: unknown } } | undefined
+    const provider = el.type as { $$typeof?: symbol; _currentValue?: unknown } | undefined
     if (
       provider !== null &&
       typeof provider === 'object' &&
-      provider.$$typeof === Symbol.for('react.provider') &&
-      provider._context !== undefined
+      provider.$$typeof === Symbol.for('react.context') &&
+      'Provider' in provider
     ) {
-      const context = provider._context
+      const context = provider as unknown as { _currentValue?: unknown }
       const prev = context._currentValue
       context._currentValue = el.props['value']
       try {
@@ -125,7 +123,7 @@ function renderTree(node: unknown, dispatcher: unknown, out: Rendered): void {
   try {
     walk(node)
   } finally {
-    internals.ReactCurrentDispatcher.current = prev
+    internals.H = prev
   }
 }
 

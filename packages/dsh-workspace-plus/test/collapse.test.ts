@@ -25,6 +25,7 @@ function row(id: string, ageDays: number, extra: Partial<SessionRow> = {}): Sess
     running: false,
     runningSubagentCount: 0,
     completed: false,
+    failed: false,
     updatedAt: NOW - ageDays * DAY,
     ...extra,
   }

@@ -7,7 +7,7 @@
  * 这个探针确认「换个优先级再声明一次」是不是一条出路
  */
 import { describe, expect, it } from 'vitest'
-import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots'
+import { SlotCore } from '@deepseek-ai/dsh-client-ui-slots/src/client/index.ts'
 
 /** 一条子插槽的声明 */
 type ChildDecl = Record<string, { kind: 'single' | 'list'; scope: 'root'; inline?: boolean }>

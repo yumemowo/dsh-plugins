@@ -21,7 +21,7 @@ const CREATED = new Date(2026, 0, 1, 0, 0).toISOString()
 
 const SUMMARIES: Record<string, unknown> = {
   a: summary('a', 1_000),
-  blank: { id: 'blank', displayTitle: '', running: false, blank: true, retainedBy: { mainView: 1 }, updatedAt: 2_000 },
+  blank: { id: 'blank', title: '', displayTitle: '', running: false, blank: true, retainedBy: { mainView: 1 }, updatedAt: 2_000 },
 };
 
 function props(overrides: Partial<WorkspaceGroupsProps> = {}): WorkspaceGroupsProps {

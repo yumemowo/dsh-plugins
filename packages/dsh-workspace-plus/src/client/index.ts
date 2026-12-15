@@ -64,6 +64,7 @@ export const inject = [
   'contextMenus',
   'locale',
   'remote',
+  'uiSession.sessionStatus',
 ]
 
 /**

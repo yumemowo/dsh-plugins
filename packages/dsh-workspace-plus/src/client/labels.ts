@@ -35,7 +35,9 @@ export interface SessionStatusLabels {
   /** 等待用户回答问题 */
   waitingAnswer: string
   /** 本轮已完成、尚未打开（绿色提醒点） */
-  completed: string
+  unread: string
+  /** 本轮以失败收尾、尚未打开（红色提醒点） */
+  failed: string
   /**
    * 空闲
    *
@@ -69,6 +71,8 @@ export interface RegionLabels {
   newSessionItem: string
   /** 新建中（空白）会话行的固定名，取官方 `session.new` */
   newSession: string
+  /** 有内容但存储标题为空的会话显示名，取官方 `session.untitled` */
+  untitled: string
   /** 工作区「更多操作」按钮的无障碍标签，工作区名由调用方传入 */
   workspaceActions: (name: string) => string
   /**
@@ -353,6 +357,7 @@ export function regionLabels(
     newSessionIn: (name: string) => tw('actions.newSession.aria', { name }),
     newSessionItem: ts('session.new.label'),
     newSession: tw('session.new'),
+    untitled: tw('session.untitled'),
     workspaceActions: (name: string) => tw('actions.workspace.aria', { name }),
     rename: tw('rename'),
     renameWorkspace: tw('rename.workspace.title'),
@@ -394,7 +399,8 @@ export function regionLabels(
       waitingApproval: tw('status.waitingApproval'),
       planReview: tw('status.planReview'),
       waitingAnswer: tw('status.waitingAnswer'),
-      completed: tw('status.completed'),
+      unread: tw('status.unread'),
+      failed: tw('status.failed'),
       idle: tw('status.idle'),
       compactApproval: tw('status.compact.approval'),
       compactPlanReview: tw('status.compact.planReview'),

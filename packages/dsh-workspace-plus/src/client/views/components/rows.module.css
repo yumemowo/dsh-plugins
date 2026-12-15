@@ -371,6 +371,8 @@
 
 .indicator[data-wg-state='done'] { color: var(--dsw-alias-state-success-primary); }
 
+.indicator[data-wg-state='error'] { color: var(--dsw-alias-state-error-primary); }
+
 /* ── 行的状态底色与悬停 / 选中 ─────────────────────────────
    运行与待交互各上一层浅色底，颜色取上面的状态语义词
    完成与空闲不设底色，完成那次提醒已经由指示器的绿色表达，再铺一层底会让整段长期泛色

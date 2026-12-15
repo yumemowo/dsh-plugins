@@ -17,7 +17,7 @@ import type { RootEntryAddress } from '../src/rootEntry.ts'
  * 这里为本文件换一份渲染进 DOM 的最小实现，只多出「对话框内容可见」这一件事
  * 其余（图标、菜单）仍与共享替身一致，其它测试文件不受影响
  */
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', async (importOriginal) => {
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) => {
   const base = (await importOriginal()) as Record<string, unknown>
   const h = React.createElement
   return {
@@ -59,9 +59,9 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', async (importOriginal) => {
 function props(overrides: Partial<WorkspaceGroupsProps> = {}): WorkspaceGroupsProps {
   const created = new Date(2026, 0, 1, 0, 0).toISOString()
   const byId: Record<string, unknown> = {
-    a: { id: 'a', displayTitle: '修复登录超时', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
+    a: { id: 'a', title: '修复登录超时', displayTitle: '修复登录超时', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
     // 无所属工作区的会话：它在末尾那个隐式「未分组」区段里，聚焦时整段要消失
-    orphan: { id: 'orphan', displayTitle: 'Orphan', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
+    orphan: { id: 'orphan', title: 'Orphan', displayTitle: 'Orphan', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
   }
   const workspaces = [
     { workspaceId: 'w1', path: '/tmp/w1', title: 'W1', sessionIds: ['a'], createdAt: created, updatedAt: created },

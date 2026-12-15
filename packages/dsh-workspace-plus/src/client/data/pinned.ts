@@ -9,7 +9,7 @@
  * 这一层没有 React 依赖，置顶区按可见条数切片，就地置顶按名次做稳定分区
  */
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { isSessionVisible, toSessionRow } from './sessions.ts'
 import type { SessionRow } from './types.ts'
 

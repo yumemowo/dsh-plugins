@@ -12,7 +12,7 @@
  * 区域容器持有的是更大的交互状态与布局，逐字段转发会让这里跟着别人一起变，因此按形状收窄
  */
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { useCallback, useMemo, useRef } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 import type { CopyNoticeHandle } from '../copyNotice.ts'
@@ -98,6 +98,8 @@ export interface SessionRowScope {
    * 不转交的话占用者拿到 undefined 就当函数调，插槽整条崩掉
    */
   standardHooks: StandardHooks
+  /** 当前对端能不能对这个会话调某个动作，供本包自有的置顶与双击改名门控 */
+  useSessionAccess?: ((sessionId: string, action: string) => boolean) | undefined
   /** 把一个标识写进剪贴板，会话行复制自己的 id 时用它 */
   copyId: CopyNoticeHandle['copy']
   revealSessionId: string | undefined
@@ -218,6 +220,13 @@ export interface WorkspaceNodeScope {
   compareRows: (a: SessionRow, b: SessionRow) => number
   /** 会话折叠的输入，始终展示并占额度的行 id */
   alwaysVisibleSessionIds: ReadonlySet<string>
+  /**
+   * 当前对端能不能对这个工作区调某个动作
+   *
+   * 与官方 WorkspaceBrowser 同一套全局标准 hook，行内新建、重命名、删除与排序据此门控
+   * 缺省表示宿主没装相关服务，此时不额外限制
+   */
+  useWorkspaceAccess?: ((workspaceId: string, action: string) => boolean) | undefined
 }
 
 interface RegionListAreaProps {
@@ -408,6 +417,13 @@ function WorkspaceNode({
   const { snapshot, layout, edits, commands, rowsByWorkspace } = scope
   const expansion = useExpansion()
   const { dndZoneProps } = useDnd()
+  // 工作区级动作用官方访问 Hook 门控：每个工作区节点各自调用，Hook 次序按实例稳定
+  // 在这些 Hook 之前不写提前 return，否则工作区缺失时 Hook 次序会变
+  const useWorkspaceAccess = scope.useWorkspaceAccess
+  const canCreate = useWorkspaceAccess === undefined ? true : useWorkspaceAccess(workspaceId, 'session/create')
+  const canRename = useWorkspaceAccess === undefined ? true : useWorkspaceAccess(workspaceId, 'workspace/rename')
+  const canDelete = useWorkspaceAccess === undefined ? true : useWorkspaceAccess(workspaceId, 'workspace/delete')
+  const canReorder = useWorkspaceAccess === undefined ? true : useWorkspaceAccess(workspaceId, 'workspace/insertBefore')
 
   /**
    * 这一段布局的最新一份，供拖拽计划的构造器读取
@@ -613,17 +629,17 @@ function WorkspaceNode({
         },
         hoverCopy: workspace.path,
         onToggle: () => expansion.toggleWorkspace(workspaceId),
-        onCreateSession: () => commands.createSessionIn(workspaceId, ''),
+        ...(canCreate ? { onCreateSession: () => commands.createSessionIn(workspaceId, '') } : {}),
         onNewGroup: () => edits.onNewGroup(workspaceId),
-        onRename: () => edits.onRenameWorkspace(workspaceId, workspace.title),
-        onDelete: () => edits.onDeleteWorkspace(workspaceId, workspace.title),
+        ...(canRename ? { onRename: () => edits.onRenameWorkspace(workspaceId, workspace.title) } : {}),
+        ...(canDelete ? { onDelete: () => edits.onDeleteWorkspace(workspaceId, workspace.title) } : {}),
         // 注册表按 workspace 目标解析：第三方插件注册进这个目标的行只有这里能出现
         registry: scope.session.registry,
         menuIcon: scope.session.menuIcon,
         // path 不是可省的：官方的 open-in-app 那个提供者按它 stat 目录再打开文件管理器
         workspaceTarget: { workspaceId, path: workspace.path, displayTitle: workspace.title },
       }}
-      workspaceDragging={workspaceDragging}
+      workspaceDragging={canReorder ? workspaceDragging : undefined}
     >
       {/* 子工作区排在会话分组之前，与分组内部同一顺序，文件夹在前 */}
       {nestedHeads.length === 0 ? null : (
@@ -692,6 +708,9 @@ function GroupNode({
   const { edits, commands } = scope
   const workspaceId = head.workspaceId
   const groupId = head.groupId ?? ''
+  // 分组行在某个工作区体内，新建会话受该工作区的 session/create 权限约束
+  const useWorkspaceAccess = scope.useWorkspaceAccess
+  const canCreate = useWorkspaceAccess === undefined ? true : useWorkspaceAccess(workspaceId, 'session/create')
   const label = head.label ?? ''
   const body = rowsUnder(scope.outline, head)
   const nestedHeads = body.filter((row) => row.kind === 'workspaceHead')
@@ -712,7 +731,7 @@ function GroupNode({
       onToggle={() => expansion.toggleGroup({ workspaceId, groupId })}
       onRename={() => edits.onRenameGroup(workspaceId, groupId, label)}
       onDelete={() => edits.onDeleteGroup(workspaceId, groupId, label)}
-      onCreateSession={() => commands.createSessionIn(workspaceId, groupId)}
+      {...(canCreate ? { onCreateSession: () => commands.createSessionIn(workspaceId, groupId) } : {})}
       copyId={commands.copyId}
       orderDragging={orderDragging}
     >
@@ -808,6 +827,7 @@ export function sessionRowElement(
       row={row}
       title={row.blank ? null : row.title}
       selected={row.id === context.currentSessionId}
+      useSessionAccess={context.useSessionAccess}
       status={view.dot}
       time={time}
       grouping={grouping}
@@ -822,7 +842,8 @@ export function sessionRowElement(
         path: row.cwd === undefined ? undefined : abbreviateHomePath(row.cwd, context.home),
         time: hoverTime,
         statuses: view.statuses,
-        copy: row.blank ? undefined : row.title,
+        // 空白会话没有存储标题，空标题的未命名会话也没有可复制的内容
+        copy: row.blank || row.title === '' ? undefined : row.title,
       }}
       {...pin}
       onOpenSession={context.openSession}

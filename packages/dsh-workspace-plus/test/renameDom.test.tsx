@@ -15,7 +15,7 @@ import { viewModeProps } from './viewMode-stub.ts'
  * 「按下那一击记不记得住」与「双击有没有连带打开会话」都只在真实事件序列里成立
  * 共享替身把 `Modal` / `Input` 渲染成 `null`，这里换一份最小可断言的实现，其余仍走共享替身
  */
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', async (importOriginal) => {
+vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) => {
   const base = (await importOriginal()) as Record<string, unknown>
   const h = React.createElement
   return {
@@ -48,9 +48,9 @@ const CREATED = new Date(2026, 0, 1, 0, 0).toISOString()
 
 /** 会话快照：一条有标题的会话与一条新建中的空白会话 */
 const SUMMARIES: Record<string, unknown> = {
-  a: { id: 'a', displayTitle: '修复登录超时', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
+  a: { id: 'a', title: '修复登录超时', displayTitle: '修复登录超时', running: false, blank: false, retainedBy: {}, updatedAt: 1_000 },
   // 空白会话只在它是当前打开的那一条时才出现在列表里
-  blank: { id: 'blank', displayTitle: '', running: false, blank: true, retainedBy: { mainView: 1 }, updatedAt: 2_000 },
+  blank: { id: 'blank', title: '', displayTitle: '', running: false, blank: true, retainedBy: { mainView: 1 }, updatedAt: 2_000 },
 }
 
 function props(overrides: Partial<WorkspaceGroupsProps> = {}): WorkspaceGroupsProps {

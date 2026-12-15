@@ -7,7 +7,7 @@ import type { SessionRow } from '../src/client/data/types.ts'
 
 /** 一条会话行 */
 function row(id: string): SessionRow {
-  return { id, title: id, blank: false, running: false, runningSubagentCount: 0, completed: false, updatedAt: 0 }
+  return { id, title: id, blank: false, running: false, runningSubagentCount: 0, completed: false, failed: false, updatedAt: 0 }
 }
 
 /** 造一个分组定义 */

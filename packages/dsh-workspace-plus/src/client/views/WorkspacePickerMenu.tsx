@@ -49,7 +49,7 @@ export interface WorkspacePickerMenuProps {
   /** 菜单是否打开，开合状态由持有触发器的 header 持有 */
   open: boolean
   /** 触发器元素，面板贴它的下缘展开 */
-  triggerRef: RefObject<HTMLElement>
+  triggerRef: RefObject<HTMLElement | null>
   /** 当前聚焦条目的地址，面板按它标出选中项 */
   focused: RootEntryAddress
   /** 菜单的三个分区 */
