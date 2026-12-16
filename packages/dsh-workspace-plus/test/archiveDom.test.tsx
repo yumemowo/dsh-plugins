@@ -182,7 +182,7 @@ describe('group archive and delete-with-archive', () => {
     expect(dialogDescription()).toBe('删除分组“分组一”？组内会话会移出分组，会话本身不受影响。')
     await act(async () => { dialogBox().click() })
     expect(dialogDescription()).toBe(
-      '删除分组“分组一”？删除前会先归档组内全部会话，归档后可取消归档恢复。',
+      '删除分组“分组一”？删除前会先归档组内全部会话。',
     )
   })
 
@@ -263,7 +263,7 @@ describe('workspace delete with archive checkbox', () => {
     )
     await act(async () => { dialogBox().click() })
     expect(dialogDescription()).toBe(
-      '将把“W1”从工作区列表中移除。文件夹与会话记录会保留，其全部会话会先归档。',
+      '删除工作区“W1”？删除前会先归档该工作区的全部会话。',
     )
   })
 

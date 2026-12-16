@@ -153,7 +153,7 @@ describe('regionLabels', () => {
       '将把“w1”从工作区列表中移除。文件夹与会话记录会保留，其会话将显示在“未分组”下。',
     )
     expect(labels.confirmDeleteWorkspace('w1', true)).toBe(
-      '将把“w1”从工作区列表中移除。文件夹与会话记录会保留，其全部会话会先归档。',
+      '删除工作区“w1”？删除前会先归档该工作区的全部会话。',
     )
   })
 
@@ -220,7 +220,7 @@ describe('regionLabels', () => {
       '删除分组“g1”？组内会话会移出分组，会话本身不受影响。',
     )
     expect(labels.confirmDeleteGroup('g1', true)).toBe(
-      '删除分组“g1”？删除前会先归档组内全部会话，归档后可取消归档恢复。',
+      '删除分组“g1”？删除前会先归档组内全部会话。',
     )
     // 一级菜单项说「移动到…」，省略号表示点下去还要选一个目标
     expect(labels.moveToGroup).toBe('移动到…')
