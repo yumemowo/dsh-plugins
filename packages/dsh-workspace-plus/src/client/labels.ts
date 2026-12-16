@@ -86,8 +86,8 @@ export interface RegionLabels {
   renameWorkspace: string
   /** 「删除工作区」菜单项、对话框标题与确认按钮 */
   deleteWorkspace: string
-  /** 删除工作区的说明文案，工作区名由调用方传入 */
-  confirmDeleteWorkspace: (name: string) => string
+  /** 删除工作区的说明文案，工作区名与是否同时归档由调用方传入 */
+  confirmDeleteWorkspace: (name: string, archiveSessions?: boolean) => string
   /** 工作区名输入框的占位与无障碍标签 */
   workspaceNamePrompt: string
   /** 与既有工作区重名时的提示，名称由调用方传入 */
@@ -140,8 +140,8 @@ export interface RegionLabels {
   virtualWorkspaceEmpty: string
   /** 在分组内新建会话的无障碍标签，分组名由调用方传入 */
   newSessionInGroup: (name: string) => string
-  /** 删除分组的说明文案，分组名由调用方传入 */
-  confirmDeleteGroup: (name: string) => string
+  /** 删除分组的说明文案，分组名与是否同时归档由调用方传入 */
+  confirmDeleteGroup: (name: string, archiveSessions?: boolean) => string
   /** 会话行尾操作位的无障碍标签，会话标题由调用方传入 */
   sessionActions: (name: string) => string
   /** 会话行菜单里的「移动到…」一级项文案，二级子菜单列同工作区的其他分组 */
@@ -368,7 +368,8 @@ export function regionLabels(
     rename: tw('rename'),
     renameWorkspace: tw('rename.workspace.title'),
     deleteWorkspace: tw('delete.workspace'),
-    confirmDeleteWorkspace: (name: string) => tw('delete.desc', { name }),
+    confirmDeleteWorkspace: (name: string, archiveSessions = false) =>
+      archiveSessions ? t('delete.desc.workspaceArchive', { name }) : tw('delete.desc', { name }),
     workspaceNamePrompt: tw('field.workspaceName'),
     workspaceConflict: (name: string) => tw('conflict.named', { name }),
     ungrouped: tw('group.ungrouped'),
@@ -378,7 +379,8 @@ export function regionLabels(
     archiveSessionsOnDeleteGroup: t('delete.archiveGroupSessions'),
     archiveSessionsOnDeleteWorkspace: t('delete.archiveWorkspaceSessions'),
     renameGroup: t('renameGroup'),
-    confirmDeleteGroup: (name: string) => t('delete.desc.group', { name }),
+    confirmDeleteGroup: (name: string, archiveSessions = false) =>
+      t(archiveSessions ? 'delete.desc.groupArchive' : 'delete.desc.group', { name }),
     groupActions: (name: string) => t('actions.group.aria', { name }),
     moveToVirtualWorkspace: t('moveToVirtualWorkspace'),
     newVirtualWorkspace: t('newVirtualWorkspace'),

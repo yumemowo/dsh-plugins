@@ -18,7 +18,12 @@ export interface ConfirmDialogProps {
   /** 说明这次操作到底影响什么，原语只接受纯文本 */
   description?: string
   /** 可选的勾选项，排在说明下方，用于删除前顺带归档会话 */
-  check?: { label: string; checked: boolean; onChange: (checked: boolean) => void } | undefined
+  check?: {
+    label: string
+    checked: boolean
+    disabled?: boolean | undefined
+    onChange: (checked: boolean) => void
+  } | undefined
   /** 名单，缺省或空表时整段不渲染 */
   items?: readonly string[]
   confirmLabel: string
@@ -62,10 +67,11 @@ export function ConfirmDialog({
       }
     >
       {check === undefined ? null : (
-        <label className={styles.dialogCheck}>
+        <label className={styles.dialogCheck} data-disabled={check.disabled === true ? '' : undefined}>
           <input
             type="checkbox"
             checked={check.checked}
+            disabled={check.disabled === true}
             onChange={(event) => check.onChange(event.currentTarget.checked)}
           />
           <span>{check.label}</span>

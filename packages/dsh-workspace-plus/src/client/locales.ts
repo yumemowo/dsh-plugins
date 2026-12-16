@@ -22,6 +22,9 @@ export const zh = {
   'delete.archiveWorkspaceSessions': '同时归档该工作区下的所有会话',
   'groupNamePrompt': '分组名称',
   'delete.desc.group': '删除分组“{name}”？组内会话会移出分组，会话本身不受影响。',
+  'delete.desc.groupArchive': '删除分组“{name}”？删除前会先归档组内全部会话，归档后可取消归档恢复。',
+  'delete.desc.workspaceArchive':
+    '将把“{name}”从工作区列表中移除。文件夹与会话记录会保留，其全部会话会先归档。',
   'moveToGroup': '移动到…',
   'ungroup': '取消分组',
   'copyGroupId': '复制分组 ID',
@@ -98,6 +101,10 @@ export const en = {
   'groupNamePrompt': 'Group name',
   'delete.desc.group':
     'Delete group “{name}”? Its sessions leave the group; the sessions themselves are unaffected.',
+  'delete.desc.groupArchive':
+    'Delete group “{name}”? All sessions in the group will be archived first; unarchive them to restore.',
+  'delete.desc.workspaceArchive':
+    'This removes “{name}” from the workspace list. The folder and session logs will be kept. Its sessions will be archived first.',
   'moveToGroup': 'Move to…',
   'ungroup': 'Ungroup',
   'copyGroupId': 'Copy group ID',

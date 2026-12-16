@@ -7,9 +7,12 @@
  * 每一项都从草稿里取值提交，写盘前先收起对话框，再让宿主回的整份快照接管界面
  */
 import type { ReactElement } from 'react'
+import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { OfficialSessionActions } from '../actions.ts'
+import { archivableSessionIds } from '../data/sessions.ts'
 import type { GroupNameDraft, VirtualWorkspaceNameDraft, WorkspaceNameDraft } from '../data/types.ts'
+import type { WorkspaceGroupsSnapshot } from '../remote.ts'
 import { useLocale } from '../hooks/useLocale.ts'
 import { ConfirmDialog } from './components/dialogs/ConfirmDialog.tsx'
 import { NameDialog } from './components/dialogs/NameDialog.tsx'
@@ -97,8 +100,95 @@ interface RegionDialogsProps {
   layout: RegionDialogLayout
   /** 全部工作区视图，工作区改名要按它判断重名与「名字没变」 */
   workspaces: readonly WorkspaceView[]
+  /** 分组元数据，删除确认框据此算出待归档的会话 */
+  snapshot: WorkspaceGroupsSnapshot
+  /** 会话列表，判断哪些会话仍然存在 */
+  sessions: SessionListState
+  /** 归档集合，已归档的会话不再重复归档 */
+  archivedSessionIds: readonly string[]
+  /** 当前对端能不能对一个会话调某个动作 */
+  useSessionAccess?: ((sessionId: string, action: string) => boolean) | undefined
+  /** 当前对端能不能对一个工作区调某个动作 */
+  useWorkspaceAccess?: ((workspaceId: string, action: string) => boolean) | undefined
   official: OfficialSessionActions | undefined
   actions: RegionDialogActions
+}
+
+interface GroupDeleteConfirmProps {
+  overlay: Extract<RegionOverlay, { kind: 'group-delete' }>
+  setOverlay: (next: RegionOverlay | null) => void
+  /** 组内仍存在且尚未归档的会话 id */
+  sessionIds: readonly string[]
+  useSessionAccess?: ((sessionId: string, action: string) => boolean) | undefined
+  actions: RegionDialogActions
+}
+
+/**
+ * 删除会话分组的确认框
+ *
+ * 勾选项按组内每条会话的归档权限与可用性决定能不能勾
+ * 外面按 `sessionIds` 换 key 重挂，钩子调用次数因此在一次挂载内恒定
+ */
+function GroupDeleteConfirm({
+  overlay, setOverlay, sessionIds, useSessionAccess, actions,
+}: GroupDeleteConfirmProps): ReactElement {
+  const { labels } = useLocale()
+  const allowed = sessionIds.every((sessionId) =>
+    useSessionAccess === undefined || useSessionAccess(sessionId, 'workspace/archiveSession'),
+  )
+  const disabled = sessionIds.length === 0 || !allowed
+  const checked = !disabled && overlay.archiveSessions === true
+  return (
+    <ConfirmDialog
+      title={labels.deleteGroup}
+      description={labels.confirmDeleteGroup(overlay.label, checked)}
+      check={{
+        label: labels.archiveSessionsOnDeleteGroup,
+        checked,
+        disabled,
+        onChange: (archiveSessions) => setOverlay({ ...overlay, archiveSessions }),
+      }}
+      confirmLabel={labels.deleteGroup}
+      onConfirm={actions.commitGroupDelete}
+      onClose={() => setOverlay(null)}
+    />
+  )
+}
+
+interface WorkspaceDeleteConfirmProps {
+  overlay: Extract<RegionOverlay, { kind: 'workspace-delete' }>
+  setOverlay: (next: RegionOverlay | null) => void
+  /** 该工作区仍存在且尚未归档的会话 id */
+  sessionIds: readonly string[]
+  useWorkspaceAccess?: ((workspaceId: string, action: string) => boolean) | undefined
+  actions: RegionDialogActions
+}
+
+/** 删除工作区的确认框，勾选项按工作区的归档权限与可用性决定能不能勾 */
+function WorkspaceDeleteConfirm({
+  overlay, setOverlay, sessionIds, useWorkspaceAccess, actions,
+}: WorkspaceDeleteConfirmProps): ReactElement {
+  const { labels } = useLocale()
+  const allowed =
+    useWorkspaceAccess === undefined ||
+    useWorkspaceAccess(overlay.workspaceId, 'workspace/archiveAllSessions')
+  const disabled = sessionIds.length === 0 || !allowed
+  const checked = !disabled && overlay.archiveSessions === true
+  return (
+    <ConfirmDialog
+      title={labels.deleteWorkspace}
+      description={labels.confirmDeleteWorkspace(overlay.label, checked)}
+      check={{
+        label: labels.archiveSessionsOnDeleteWorkspace,
+        checked,
+        disabled,
+        onChange: (archiveSessions) => setOverlay({ ...overlay, archiveSessions }),
+      }}
+      confirmLabel={labels.deleteWorkspace}
+      onConfirm={actions.commitWorkspaceDelete}
+      onClose={() => setOverlay(null)}
+    />
+  )
 }
 
 export function RegionDialogs(props: RegionDialogsProps): ReactElement {
@@ -188,35 +278,42 @@ export function RegionDialogs(props: RegionDialogsProps): ReactElement {
     }
 
     case 'group-delete': {
+      const group = (props.snapshot.byWorkspace[overlay.workspaceId] ?? []).find(
+        (each) => each.id === overlay.groupId,
+      )
+      const sessionIds = archivableSessionIds(
+        group?.sessionIds ?? [],
+        props.sessions,
+        props.archivedSessionIds,
+      )
       return (
-        <ConfirmDialog
-          title={labels.deleteGroup}
-          description={labels.confirmDeleteGroup(overlay.label)}
-          check={{
-            label: labels.archiveSessionsOnDeleteGroup,
-            checked: overlay.archiveSessions === true,
-            onChange: (archiveSessions) => setOverlay({ ...overlay, archiveSessions }),
-          }}
-          confirmLabel={labels.deleteGroup}
-          onConfirm={actions.commitGroupDelete}
-          onClose={() => setOverlay(null)}
+        <GroupDeleteConfirm
+          key={sessionIds.join('\u0000')}
+          overlay={overlay}
+          setOverlay={setOverlay}
+          sessionIds={sessionIds}
+          useSessionAccess={props.useSessionAccess}
+          actions={actions}
         />
       )
     }
 
     case 'workspace-delete': {
+      const workspace = props.workspaces.find(
+        (item) => String(item.workspaceId) === overlay.workspaceId,
+      )
+      const sessionIds = archivableSessionIds(
+        workspace?.sessionIds ?? [],
+        props.sessions,
+        props.archivedSessionIds,
+      )
       return (
-        <ConfirmDialog
-          title={labels.deleteWorkspace}
-          description={labels.confirmDeleteWorkspace(overlay.label)}
-          check={{
-            label: labels.archiveSessionsOnDeleteWorkspace,
-            checked: overlay.archiveSessions === true,
-            onChange: (archiveSessions) => setOverlay({ ...overlay, archiveSessions }),
-          }}
-          confirmLabel={labels.deleteWorkspace}
-          onConfirm={actions.commitWorkspaceDelete}
-          onClose={() => setOverlay(null)}
+        <WorkspaceDeleteConfirm
+          overlay={overlay}
+          setOverlay={setOverlay}
+          sessionIds={sessionIds}
+          useWorkspaceAccess={props.useWorkspaceAccess}
+          actions={actions}
         />
       )
     }

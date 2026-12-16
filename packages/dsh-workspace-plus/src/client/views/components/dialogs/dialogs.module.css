@@ -22,6 +22,13 @@
   accent-color: var(--dsw-alias-brand-primary, var(--dsw-alias-state-business-primary));
 }
 
+.dialogCheck[data-disabled] {
+  cursor: default;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.dialogCheck input:disabled { cursor: default; }
+
 /* 确认框里的名单，这次操作会影响到的工作区逐个列出
    限高滚动，对话框因此不会被一个巨大的分组撑出屏幕。几何取说明文字同一档 */
 .dialogList {

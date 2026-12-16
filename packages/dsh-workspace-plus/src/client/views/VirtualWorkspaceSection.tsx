@@ -22,7 +22,7 @@ import { RowActions } from './RowActions.tsx'
 import { useRowContextMenu } from './components/RowContextMenu.tsx'
 import { RowHeadShell } from './components/RowHeadShell.tsx'
 import { useLocale } from '../hooks/useLocale.ts'
-import type { CopyNoticeHandle } from '../copyNotice.ts'
+import type { CopyId } from '../copyId.ts'
 
 import { useOrderRow } from '../hooks/useDnd.ts'
 import { regionProps, virtualRegionKey, virtualWorkspaceHeadKey } from '../data/dnd/protocol.ts'
@@ -41,7 +41,7 @@ export interface VirtualWorkspaceSectionProps {
   onRename: () => void
   onDelete: () => void
   /** 把分组 id 写进剪贴板 */
-  copyId: CopyNoticeHandle['copy']
+  copyId: CopyId
   /**
    * 根节点工作区分组的排序接线
    *

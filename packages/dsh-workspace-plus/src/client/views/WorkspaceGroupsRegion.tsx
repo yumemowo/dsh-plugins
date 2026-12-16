@@ -48,6 +48,7 @@ import {
   currentRowSessionId,
   settlingSessionIds,
   straySessions,
+  archivableSessionIds,
 } from '../data/sessions.ts'
 import { frontPinnedRows, pinRanks, pinnedEntries, reconcilePinned } from '../data/pinned.ts'
 import {
@@ -82,7 +83,7 @@ import { PINNED_SLOT_KEY } from '../data/pinned.ts'
 import { useFlipMarker } from '../useFlipMarker.ts'
 import { UNGROUPED_KEY, expandedAt, indicatorOf, modeOf, pinnedOf, sessionGroupExpansionOf, sessionGroupKey, virtualExpansionOf, workspaceExpansionOf } from '../store/viewMode.ts'
 import type { SessionGroupRef, ViewModeStoreHandle } from '../store/viewMode.ts'
-import { CopyToast } from './components/CopyToast.tsx'
+import { NoticeToast } from './components/NoticeToast.tsx'
 import { notifyArchiveOutcome } from '../archiveNotice.ts'
 import { RegionLocaleProvider } from '../hooks/useLocale.ts'
 import { ExpansionProvider } from '../hooks/useExpansion.ts'
@@ -976,20 +977,17 @@ function useRegionGroupActions(
   const { createGroup, renameGroup, deleteGroup, moveSession, moveGroupBefore, moveWorkspace,
     createVirtualWorkspace, renameVirtualWorkspace, deleteVirtualWorkspace, forgetWorkspace,
     renameWorkspace, deleteWorkspace, focusEntry, startSession, setSegmentOrder,
-    archiveWorkspaceSessions, archiveGroupSessions, copyNotice, tWorkspace } = props
+    archiveWorkspaceSessions, archiveGroupSessions, notice, tWorkspace } = props
   /** 归档结果统一写入通知源，文案取官方 workspace 语言包 */
   const reportArchive = (outcome: Awaited<ReturnType<typeof archiveWorkspaceSessions>>): void => {
-    notifyArchiveOutcome(copyNotice, tWorkspace, outcome)
+    notifyArchiveOutcome(notice, tWorkspace, outcome)
   }
   /** 组内仍存在且未归档的会话 id，归档时不把失效或已归档的 id 交给宿主 */
   const groupArchiveIds = (workspaceId: string, groupId: string): string[] => {
     const groups = snapshot.byWorkspace[workspaceId] ?? []
     const group = groups.find((each) => each.id === groupId)
     if (group === undefined) return []
-    const archived = new Set(archivedSessionIds.map(String))
-    return group.sessionIds.filter(
-      (id) => sessions.byId[id as never] !== undefined && !archived.has(String(id)),
-    ).map(String)
+    return archivableSessionIds(group.sessionIds, sessions, archivedSessionIds)
   }
   const archiveGroupAll = (workspaceId: string, groupId: string): void => {
     const ids = groupArchiveIds(workspaceId, groupId)
@@ -1017,6 +1015,15 @@ function useRegionGroupActions(
     ui.openOverlay(null)
     if (archiveSessions) {
       const ids = groupArchiveIds(draft.workspaceId, draft.groupId)
+      const allowed = ids.every(
+        (sessionId) =>
+          props.useSessionAccess === undefined ||
+          props.useSessionAccess(sessionId, 'workspace/archiveSession'),
+      )
+      if (!allowed) {
+        apply(deleteGroup(draft.workspaceId, draft.groupId))
+        return
+      }
       if (ids.length === 0) {
         apply(deleteGroup(draft.workspaceId, draft.groupId))
         return
@@ -1107,11 +1114,15 @@ function useRegionGroupActions(
     ui.openOverlay(null)
     const orphanGroups = snapshot.byWorkspace[workspaceId] ?? []
     if (archiveSessions) {
-      const archived = new Set(archivedSessionIds.map(String))
       const workspace = workspaces.find((item) => String(item.workspaceId) === workspaceId)
-      const hasSessions = (workspace?.sessionIds ?? []).some(
-        (id) => sessions.byId[id as never] !== undefined && !archived.has(String(id)),
+      const sessionIds = archivableSessionIds(
+        workspace?.sessionIds ?? [],
+        sessions,
+        archivedSessionIds,
       )
+      const allowed =
+        props.useWorkspaceAccess === undefined ||
+        props.useWorkspaceAccess(workspaceId, 'workspace/archiveAllSessions')
       const deleteAfterArchive = (): void => {
         apply(
           deleteWorkspace(workspaceId).then(async () => {
@@ -1121,7 +1132,7 @@ function useRegionGroupActions(
           }),
         )
       }
-      if (!hasSessions) {
+      if (!allowed || sessionIds.length === 0) {
         deleteAfterArchive()
         return
       }
@@ -1591,7 +1602,7 @@ function useRegionPickerActions(
 
 export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement | null {
   const { wide, expandSidebar, openSession, searchResultLimit, t } = props
-  const { copyNotice } = props
+  const { notice, copyId } = props
 
   const sources = useRegionSources(props)
   const { labels, workspaces, archivedSessionIds, pinnedSessionIds,
@@ -1989,7 +2000,7 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
     pinnedSessionIds: pinnedIds,
     canPin,
     onTogglePin: toggleSessionPin,
-    copyId: copyNotice.copy,
+    copyId,
     forkFollowsSourceGroup: snapshot.forkFollowsSourceGroup,
   }
   // 列表侧收的是「编辑哪个对象」，浮层的形状因此不出这一层
@@ -2012,7 +2023,7 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
 
   // 两袋动作的字段名与 `RegionListCommands` 逐格同名，直接合并后按消费方的窄形状读
   // 复制不是「改分组」也不是「改嵌套」，但它同样随行下发，因此并在这里
-  const commands: RegionListCommands = { ...groupActions, ...nestActions, copyId: copyNotice.copy }
+  const commands: RegionListCommands = { ...groupActions, ...nestActions, copyId }
 
   // 递归层需要的布局与交互状态是整份 `layout` / `ui` 的子集，靠结构类型直接交给它们
   const scope: WorkspaceNodeScope = {
@@ -2146,8 +2157,8 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
             flatRows={flatRows}
             stray={stray}
           />
-          {/* 复制结果的提示：全区域只有这一处订阅那个源，因此同一时刻至多一条 */}
-          <CopyToast source={copyNotice} />
+          {/* 操作结果的提示：全区域只有这一处订阅那个源，因此同一时刻至多一条 */}
+          <NoticeToast source={notice} />
           {/* 对话框挂在列表之外
             * 它们都是 portal 到 body 的浮层，放进 overflow
               容器只会多一层无用的裁剪上下文 */}
@@ -2156,6 +2167,11 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
             setOverlay={ui.openOverlay}
             layout={layout}
             workspaces={workspaces}
+            snapshot={snapshot}
+            sessions={sessions}
+            archivedSessionIds={archivedSessionIds}
+            useSessionAccess={props.useSessionAccess}
+            useWorkspaceAccess={props.useWorkspaceAccess}
             official={official}
             actions={dialogActions}
           />

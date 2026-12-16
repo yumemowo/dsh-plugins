@@ -18,7 +18,11 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) =
       h('div', { 'data-wg-test-menu': '' }, anchor, (items ?? []).map((item) =>
         h('button', { key: item.id, type: 'button', 'data-wg-test-item': item.id, disabled: item.disabled === true, onClick: () => onSelect?.(item.id) }, item.label as React.ReactNode),
       )),
-    Modal: ({ open, title, children, footer }: Record<string, unknown>) => open === false ? null : h('div', { 'data-wg-test-modal': '', role: 'dialog' }, h('div', { 'data-wg-test-modal-title': '' }, title as React.ReactNode), children as React.ReactNode, h('div', { 'data-wg-test-modal-footer': '' }, footer as React.ReactNode)),
+    Modal: ({ open, title, description, children, footer }: Record<string, unknown>) => open === false ? null : h('div', { 'data-wg-test-modal': '', role: 'dialog' },
+      h('div', { 'data-wg-test-modal-title': '' }, title as React.ReactNode),
+      description === undefined ? null : h('div', { 'data-wg-test-modal-description': '' }, description as React.ReactNode),
+      children as React.ReactNode,
+      h('div', { 'data-wg-test-modal-footer': '' }, footer as React.ReactNode)),
     Button: ({ children, onClick, ...rest }: Record<string, unknown>) => h('button', { type: 'button', onClick, ...rest }, children as React.ReactNode),
     Input: ({ value, onChange, ...rest }: Record<string, unknown>) => h('input', { value, onChange, ...rest }),
   }
@@ -97,6 +101,16 @@ function confirmDialog(): void {
   buttons[buttons.length - 1]?.click()
 }
 
+function dialogBox(): HTMLInputElement {
+  const box = dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')
+  if (box === null) throw new Error('the delete dialog has no archive checkbox')
+  return box
+}
+
+function dialogDescription(): string | null | undefined {
+  return dialog().querySelector('[data-wg-test-modal-description]')?.textContent
+}
+
 describe('group archive and delete-with-archive', () => {
   it('archives the group sessions from the group row menu', async () => {
     const calls: string[][] = []
@@ -159,6 +173,44 @@ describe('group archive and delete-with-archive', () => {
     expect(order).toEqual(['archive:a,b', 'delete:g1'])
   })
 
+  it('rewords the group delete description according to the checkbox', async () => {
+    const container = await mount()
+    const head = await openGroupMenu(container)
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    expect(dialogDescription()).toBe('删除分组“分组一”？组内会话会移出分组，会话本身不受影响。')
+    await act(async () => { dialogBox().click() })
+    expect(dialogDescription()).toBe(
+      '删除分组“分组一”？删除前会先归档组内全部会话，归档后可取消归档恢复。',
+    )
+  })
+
+  it('disables the archive checkbox when the user cannot archive the group sessions', async () => {
+    const container = await mount({
+      useSessionAccess: ((sessionId: string, action: string) =>
+        sessionId !== 'b' || action !== 'workspace/archiveSession') as never,
+    })
+    const head = await openGroupMenu(container)
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    expect(dialogBox().disabled).toBe(true)
+    await act(async () => { dialogBox().click() })
+    expect(dialogBox().checked).toBe(false)
+  })
+
+  it('disables the archive checkbox when the group has no archivable sessions', async () => {
+    const container = await mount({
+      useWorkspaces: ((select: (s: unknown) => unknown) => select(workspaces(['a', 'b']))) as never,
+    })
+    const head = await openGroupMenu(container)
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    expect(dialogBox().disabled).toBe(true)
+  })
+
   it('deletes the group without archiving when the checkbox is left unticked', async () => {
     const order: string[] = []
     const container = await mount({
@@ -194,5 +246,55 @@ describe('workspace delete with archive checkbox', () => {
     await act(async () => { box.click() })
     await act(async () => { confirmDialog(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
     expect(order).toEqual(['archive:w1', 'delete:w1'])
+  })
+
+  it('rewords the workspace delete description according to the checkbox', async () => {
+    const container = await mount()
+    const head = container.querySelector<HTMLElement>('.workspaceHead')
+    if (head === null) throw new Error('no workspace head')
+    const button = head.querySelector<HTMLButtonElement>('.rowAction')
+    if (button === null) throw new Error('workspace head has no action button')
+    await act(async () => button.click())
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    expect(dialogDescription()).toBe(
+      '将把“W1”从工作区列表中移除。文件夹与会话记录会保留，其会话将显示在“未分组”下。',
+    )
+    await act(async () => { dialogBox().click() })
+    expect(dialogDescription()).toBe(
+      '将把“W1”从工作区列表中移除。文件夹与会话记录会保留，其全部会话会先归档。',
+    )
+  })
+
+  it('disables the archive checkbox when the user cannot archive the workspace sessions', async () => {
+    const container = await mount({
+      useWorkspaceAccess: ((_workspaceId: string, action: string) =>
+        action !== 'workspace/archiveAllSessions') as never,
+    })
+    const head = container.querySelector<HTMLElement>('.workspaceHead')
+    if (head === null) throw new Error('no workspace head')
+    const button = head.querySelector<HTMLButtonElement>('.rowAction')
+    if (button === null) throw new Error('workspace head has no action button')
+    await act(async () => button.click())
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    expect(dialogBox().disabled).toBe(true)
+  })
+
+  it('disables the archive checkbox when the workspace has no archivable sessions', async () => {
+    const container = await mount({
+      useWorkspaces: ((select: (s: unknown) => unknown) => select(workspaces(['a', 'b']))) as never,
+    })
+    const head = container.querySelector<HTMLElement>('.workspaceHead')
+    if (head === null) throw new Error('no workspace head')
+    const button = head.querySelector<HTMLButtonElement>('.rowAction')
+    if (button === null) throw new Error('workspace head has no action button')
+    await act(async () => button.click())
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    expect(dialogBox().disabled).toBe(true)
   })
 })

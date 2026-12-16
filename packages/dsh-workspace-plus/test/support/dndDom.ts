@@ -177,7 +177,8 @@ export function shellSeats(): Pick<
   | 'tSidebar'
   | 'official'
   | 'addWorkspace'
-  | 'copyNotice'
+  | 'notice'
+  | 'copyId'
   | 'menuRegistry'
   | 'rowSlots'
 > {

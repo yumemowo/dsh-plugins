@@ -10,7 +10,8 @@ import { sidebarTranslate, translateFor, workspaceTranslate } from './locale-stu
 import { registryStub } from './support/menuRegistryStub.ts'
 import { snapshot } from './snapshot-stub.ts'
 import { createViewModeStore } from '../src/client/store/viewMode.ts'
-import { createCopyNotice } from '../src/client/copyNotice.ts'
+import { createNotice } from '../src/client/notice.ts'
+import { createCopyId } from '../src/client/copyId.ts'
 import type { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { Context } from '@deepseek-ai/cordis'
 
@@ -44,7 +45,8 @@ function actions(): RegionActions {
     deleteWorkspace: async () => {},
     archiveWorkspaceSessions: async () => ({ kind: 'archived', count: 0 }),
     archiveGroupSessions: async () => ({ kind: 'archived', count: 0 }),
-    copyNotice: createCopyNotice(() => '复制失败，请重试'),
+    notice: createNotice(),
+    copyId: createCopyId(createNotice(), () => '复制失败，请重试'),
     searchResultLimit: 20,
     tWorkspace: workspaceTranslate(),
     tSidebar: sidebarTranslate(),
@@ -172,7 +174,6 @@ function register(options: { present?: boolean } = {}) {
     actions(),
     locale.service,
     createViewModeStore(),
-    createCopyNotice(() => '复制失败，请重试'),
   )
   return { sidebar, locale, bodies }
 }
@@ -243,7 +244,6 @@ describe('registerCompareTab', () => {
         actions(),
         locale.service,
         createViewModeStore(),
-        createCopyNotice(() => '复制失败，请重试'),
       ),
     ).not.toThrow()
     expect(sidebar.types).toEqual([])
@@ -261,7 +261,6 @@ describe('registerCompareTab', () => {
       actions(),
       locale.service,
       createViewModeStore(),
-      createCopyNotice(() => '复制失败，请重试'),
     )
 
     expect(bodies).toHaveLength(1)

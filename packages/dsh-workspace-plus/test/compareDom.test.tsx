@@ -9,7 +9,8 @@ import { snapshot } from './snapshot-stub.ts'
 import { createViewModeStore } from '../src/client/store/viewMode.ts'
 import { viewModeProps } from './viewMode-stub.ts'
 import { copySeats } from './copy-stub.ts'
-import { createCopyNotice } from '../src/client/copyNotice.ts'
+import { createNotice } from '../src/client/notice.ts'
+import { createCopyId } from '../src/client/copyId.ts'
 import { officialSessionLabels, timeLabel } from '../src/client/official.ts'
 import { sidebarTranslate, translateFor, workspaceTranslate } from './locale-stub.ts'
 import { registryStub } from './support/menuRegistryStub.ts'
@@ -59,7 +60,8 @@ function actions(): RegionActions {
     deleteWorkspace: async () => {},
     archiveWorkspaceSessions: async () => ({ kind: 'archived', count: 0 }),
     archiveGroupSessions: async () => ({ kind: 'archived', count: 0 }),
-    copyNotice: createCopyNotice(() => '复制失败，请重试'),
+    notice: createNotice(),
+    copyId: createCopyId(createNotice(), () => '复制失败，请重试'),
     searchResultLimit: 20,
     tWorkspace: workspaceTranslate(),
     tSidebar: sidebarTranslate(),
@@ -147,7 +149,6 @@ function register() {
     actions(),
     fakeLocale(),
     createViewModeStore(),
-    createCopyNotice(() => '复制失败，请重试'),
   )
   return { bodies }
 }

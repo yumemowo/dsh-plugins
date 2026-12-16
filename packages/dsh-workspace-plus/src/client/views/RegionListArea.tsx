@@ -15,7 +15,7 @@ import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/cl
 import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { useCallback, useMemo, useRef } from 'react'
 import type { ReactElement, ReactNode } from 'react'
-import type { CopyNoticeHandle } from '../copyNotice.ts'
+import type { CopyId } from '../copyId.ts'
 import type { OfficialSessionActions } from '../actions.ts'
 import type { MenuRegistryFace } from '../menuRegistry.ts'
 import type { RowSlotFace, StandardHooks } from '../rowSlots.ts'
@@ -101,7 +101,7 @@ export interface SessionRowScope {
   /** 当前对端能不能对这个会话调某个动作，供本包自有的置顶与双击改名门控 */
   useSessionAccess?: ((sessionId: string, action: string) => boolean) | undefined
   /** 把一个标识写进剪贴板，会话行复制自己的 id 时用它 */
-  copyId: CopyNoticeHandle['copy']
+  copyId: CopyId
   revealSessionId: string | undefined
   acknowledgeReveal: (sessionId: string) => void
   openSession: (sessionId: string) => void
@@ -182,7 +182,7 @@ export interface RegionListCommands {
   /** 解除一个工作区的嵌套归属，它退回按 cwd 路径推导的位置 */
   unnestWorkspace: (workspaceId: string) => void
   /** 把一个标识写进剪贴板，两级分组头复制分组 id 时用它 */
-  copyId: CopyNoticeHandle['copy']
+  copyId: CopyId
 }
 
 /**

@@ -5,7 +5,7 @@
  * 活动会话被拒与一般失败分别走官方对应的警告文案
  */
 import type { ArchiveOutcome } from './actions.ts'
-import type { CopyNoticeHandle } from './copyNotice.ts'
+import type { NoticeHandle } from './notice.ts'
 import type { WorkspaceTranslate } from './official.ts'
 
 /**
@@ -15,7 +15,7 @@ import type { WorkspaceTranslate } from './official.ts'
  * @param outcome - 归档动作交回的结果
  */
 export function notifyArchiveOutcome(
-  notice: Pick<CopyNoticeHandle, 'notify'>,
+  notice: Pick<NoticeHandle, 'notify'>,
   t: WorkspaceTranslate,
   outcome: ArchiveOutcome,
 ): void {

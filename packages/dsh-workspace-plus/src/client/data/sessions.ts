@@ -411,3 +411,20 @@ export function groupIdOfSession(
   }
   return ''
 }
+
+/**
+ * 一批会话 id 里仍存在且尚未归档的那些
+ *
+ * 归档入口据此判断有没有可归档的对象，提交时也据此过滤，不把失效或已归档的 id 交给宿主
+ */
+export function archivableSessionIds(
+  sessionIds: readonly string[],
+  sessions: SessionListState,
+  archivedSessionIds: readonly string[],
+): string[] {
+  const archived = new Set(archivedSessionIds.map(String))
+  const byId = sessions.byId as Record<string, SessionSummary | undefined>
+  return sessionIds
+    .filter((id) => byId[String(id)] !== undefined && !archived.has(String(id)))
+    .map(String)
+}
