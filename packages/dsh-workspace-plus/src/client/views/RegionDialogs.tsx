@@ -36,12 +36,16 @@ export interface GroupDeleteTarget {
   workspaceId: string
   groupId: string
   label: string
+  /** 删除前先归档组内会话，草稿里保存勾选状态 */
+  archiveSessions?: boolean | undefined
 }
 
 /** 一个待删除的工作区 */
 export interface WorkspaceDeleteTarget {
   workspaceId: string
   label: string
+  /** 删除前先归档该工作区的全部会话，草稿里保存勾选状态 */
+  archiveSessions?: boolean | undefined
 }
 
 /** 一个待删除的工作区分组 */
@@ -188,6 +192,11 @@ export function RegionDialogs(props: RegionDialogsProps): ReactElement {
         <ConfirmDialog
           title={labels.deleteGroup}
           description={labels.confirmDeleteGroup(overlay.label)}
+          check={{
+            label: labels.archiveSessionsOnDeleteGroup,
+            checked: overlay.archiveSessions === true,
+            onChange: (archiveSessions) => setOverlay({ ...overlay, archiveSessions }),
+          }}
           confirmLabel={labels.deleteGroup}
           onConfirm={actions.commitGroupDelete}
           onClose={() => setOverlay(null)}
@@ -200,6 +209,11 @@ export function RegionDialogs(props: RegionDialogsProps): ReactElement {
         <ConfirmDialog
           title={labels.deleteWorkspace}
           description={labels.confirmDeleteWorkspace(overlay.label)}
+          check={{
+            label: labels.archiveSessionsOnDeleteWorkspace,
+            checked: overlay.archiveSessions === true,
+            onChange: (archiveSessions) => setOverlay({ ...overlay, archiveSessions }),
+          }}
           confirmLabel={labels.deleteWorkspace}
           onConfirm={actions.commitWorkspaceDelete}
           onClose={() => setOverlay(null)}

@@ -969,15 +969,16 @@ function useRegionGroupActions(
   ui: RegionUiState,
   expansion: ExpansionCommands,
   apply: (action: Promise<WorkspaceGroupsSnapshot>) => void,
+  workspaces: readonly WorkspaceView[],
   sessions: SessionListState,
   archivedSessionIds: readonly string[],
 ): RegionGroupActions {
   const { createGroup, renameGroup, deleteGroup, moveSession, moveGroupBefore, moveWorkspace,
     createVirtualWorkspace, renameVirtualWorkspace, deleteVirtualWorkspace, forgetWorkspace,
     renameWorkspace, deleteWorkspace, focusEntry, startSession, setSegmentOrder,
-    archiveGroupSessions, copyNotice, tWorkspace } = props
+    archiveWorkspaceSessions, archiveGroupSessions, copyNotice, tWorkspace } = props
   /** 归档结果统一写入通知源，文案取官方 workspace 语言包 */
-  const reportArchive = (outcome: Awaited<ReturnType<typeof archiveGroupSessions>>): void => {
+  const reportArchive = (outcome: Awaited<ReturnType<typeof archiveWorkspaceSessions>>): void => {
     notifyArchiveOutcome(copyNotice, tWorkspace, outcome)
   }
   /** 组内仍存在且未归档的会话 id，归档时不把失效或已归档的 id 交给宿主 */
@@ -1012,7 +1013,20 @@ function useRegionGroupActions(
   const commitGroupDelete = (): void => {
     const draft = ui.overlay
     if (draft?.kind !== 'group-delete') return
+    const archiveSessions = draft.archiveSessions === true
     ui.openOverlay(null)
+    if (archiveSessions) {
+      const ids = groupArchiveIds(draft.workspaceId, draft.groupId)
+      if (ids.length === 0) {
+        apply(deleteGroup(draft.workspaceId, draft.groupId))
+        return
+      }
+      void archiveGroupSessions(ids).then((outcome) => {
+        reportArchive(outcome)
+        if (outcome.kind === 'archived') apply(deleteGroup(draft.workspaceId, draft.groupId))
+      })
+      return
+    }
     apply(deleteGroup(draft.workspaceId, draft.groupId))
   }
 
@@ -1089,8 +1103,35 @@ function useRegionGroupActions(
     const draft = ui.overlay
     if (draft?.kind !== 'workspace-delete') return
     const { workspaceId } = draft
+    const archiveSessions = draft.archiveSessions === true
     ui.openOverlay(null)
     const orphanGroups = snapshot.byWorkspace[workspaceId] ?? []
+    if (archiveSessions) {
+      const archived = new Set(archivedSessionIds.map(String))
+      const workspace = workspaces.find((item) => String(item.workspaceId) === workspaceId)
+      const hasSessions = (workspace?.sessionIds ?? []).some(
+        (id) => sessions.byId[id as never] !== undefined && !archived.has(String(id)),
+      )
+      const deleteAfterArchive = (): void => {
+        apply(
+          deleteWorkspace(workspaceId).then(async () => {
+            let next = await forgetWorkspace(workspaceId)
+            for (const group of orphanGroups) next = await deleteGroup(workspaceId, group.id)
+            return next
+          }),
+        )
+      }
+      if (!hasSessions) {
+        deleteAfterArchive()
+        return
+      }
+      void archiveWorkspaceSessions(workspaceId).then((outcome) => {
+        reportArchive(outcome)
+        if (outcome.kind !== 'archived') return
+        deleteAfterArchive()
+      })
+      return
+    }
     apply(
       deleteWorkspace(workspaceId).then(async () => {
         // 先把这个工作区从根节点的归属里摘掉：干净的分组不该永久挂着一个已删除的 id
@@ -1615,7 +1656,7 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
     props, layout, snapshot, ui, expansion.commands, apply, sources.flowOccupied,
   )
   const groupActions = useRegionGroupActions(
-    props, snapshot, ui, expansion.commands, apply, sessions, archivedSessionIds,
+    props, snapshot, ui, expansion.commands, apply, workspaces, sessions, archivedSessionIds,
   )
   const nestActions = useRegionNestActions(props, snapshot, layout, ui, apply)
   const pickerActions = useRegionPickerActions(props, snapshot, ui, apply)

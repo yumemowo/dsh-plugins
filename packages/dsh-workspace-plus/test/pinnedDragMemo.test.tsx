@@ -120,6 +120,7 @@ const BASE = {
   insertWorkspaceBefore: async () => {},
   renameWorkspace: async () => {},
   deleteWorkspace: async () => {},
+  archiveWorkspaceSessions: async () => ({ kind: 'archived', count: 0 }),
   archiveGroupSessions: async () => ({ kind: 'archived', count: 0 }),
   searchResultLimit: 20,
   t: regionTranslate(),

@@ -43,6 +43,8 @@ describe('locales', () => {
       'compareTabDescription',
       'copyGroupId',
       'copyVirtualWorkspaceId',
+      'delete.archiveGroupSessions',
+      'delete.archiveWorkspaceSessions',
       'delete.desc.group',
       'delete.desc.virtualWorkspace',
       'deleteGroup',
@@ -206,6 +208,8 @@ describe('regionLabels', () => {
     expect(labels.renameGroup).toBe('重命名分组')
     expect(labels.deleteGroup).toBe('删除分组')
     expect(labels.archiveAllSessions).toBe('归档所有会话')
+    expect(labels.archiveSessionsOnDeleteGroup).toBe('同时归档该分组下的所有会话')
+    expect(labels.archiveSessionsOnDeleteWorkspace).toBe('同时归档该工作区下的所有会话')
     expect(labels.groupNamePrompt).toBe('分组名称')
     expect(labels.confirmDeleteGroup('g1')).toBe(
       '删除分组“g1”？组内会话会移出分组，会话本身不受影响。',

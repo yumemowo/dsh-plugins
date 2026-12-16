@@ -446,6 +446,15 @@ export function apply(ctx: Context): void {
       hostInfo: hostInfoSource(ctx),
     }
     return {
+      archiveWorkspaceSessions: async (workspaceId: string): Promise<ArchiveOutcome> => {
+        try {
+          const archived = await uiWorkspace.archiveAllSessions(workspaceId as never)
+          if (archived.length > 0) ctx.emit('workspace/sessions-archived', archived)
+          return { kind: 'archived', count: archived.length }
+        } catch (reason: unknown) {
+          return archiveFailure(reason)
+        }
+      },
       archiveGroupSessions: async (sessionIds: readonly string[]): Promise<ArchiveOutcome> => {
         const archived: string[] = []
         for (const sessionId of sessionIds) {

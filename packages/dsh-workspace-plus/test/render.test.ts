@@ -914,6 +914,7 @@ function props(
     insertWorkspaceBefore: async () => {},
     renameWorkspace: async () => {},
     deleteWorkspace: async () => {},
+    archiveWorkspaceSessions: async () => ({ kind: 'archived', count: 0 }),
     archiveGroupSessions: async () => ({ kind: 'archived', count: 0 }),
     // 结果条数上限来自官方会话控制器的线上契约值
     searchResultLimit: options.searchResultLimit ?? 20,

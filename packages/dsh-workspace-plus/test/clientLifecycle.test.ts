@@ -540,6 +540,7 @@ describe.skipIf(COMPARE_MODE)('client half fork placement', () => {
 describe('client half archive actions', () => {
   interface ArchiveHarness {
     ctx: Context
+    archiveWorkspaceSessions: (workspaceId: string) => Promise<{ kind: string; count?: number }>
     archiveGroupSessions: (sessionIds: readonly string[]) => Promise<{ kind: string; count?: number }>
   }
 
@@ -565,10 +566,39 @@ describe('client half archive actions', () => {
     })
     apply(context.ctx)
     const entry = context.registered[0] as {
-      inject: () => Pick<RegionActions, 'archiveGroupSessions'>
+      inject: () => Pick<RegionActions, 'archiveWorkspaceSessions' | 'archiveGroupSessions'>
     }
     return { harness: context, actions: entry.inject() as unknown as ArchiveHarness }
   }
+
+  it('archives a workspace through the official navigation service and announces the ids', async () => {
+    const calls: string[] = []
+    const { harness: context, actions } = harness({ calls })
+
+    const outcome = await actions.archiveWorkspaceSessions('ws-1')
+
+    expect(calls).toEqual(['all:ws-1'])
+    expect(outcome).toEqual({ kind: 'archived', count: 1 })
+    expect(context.emitted).toEqual([{ event: 'workspace/sessions-archived', args: [['s-1']] }])
+  })
+
+  it('reports active sessions when the host refuses the workspace archive', async () => {
+    const calls: string[] = []
+    const { harness: context, actions } = harness({
+      calls,
+      archiveAll: async () => {
+        const error = new Error('active') as Error & { rpcError: unknown }
+        error.name = 'WorkspaceArchiveError'
+        error.rpcError = { code: 'workspace/sessions-active', details: { sessions: ['s-1', 's-2'] } }
+        throw error
+      },
+    })
+
+    const outcome = await actions.archiveWorkspaceSessions('ws-1')
+
+    expect(outcome).toEqual({ kind: 'active', count: 2 })
+    expect(context.emitted).toEqual([])
+  })
 
   it('archives group sessions one by one and stops at the first refusal', async () => {
     const calls: string[] = []

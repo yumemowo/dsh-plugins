@@ -17,6 +17,8 @@ export interface ConfirmDialogProps {
   title: string
   /** 说明这次操作到底影响什么，原语只接受纯文本 */
   description?: string
+  /** 可选的勾选项，排在说明下方，用于删除前顺带归档会话 */
+  check?: { label: string; checked: boolean; onChange: (checked: boolean) => void } | undefined
   /** 名单，缺省或空表时整段不渲染 */
   items?: readonly string[]
   confirmLabel: string
@@ -29,6 +31,7 @@ export interface ConfirmDialogProps {
 export function ConfirmDialog({
   title,
   description,
+  check,
   items = [],
   confirmLabel,
   danger,
@@ -58,6 +61,16 @@ export function ConfirmDialog({
         </>
       }
     >
+      {check === undefined ? null : (
+        <label className={styles.dialogCheck}>
+          <input
+            type="checkbox"
+            checked={check.checked}
+            onChange={(event) => check.onChange(event.currentTarget.checked)}
+          />
+          <span>{check.label}</span>
+        </label>
+      )}
       {items.length === 0 ? null : (
         // 名单可能很长，限高滚动，对话框因此不会被一个巨大的分组撑出屏幕
         <ul className={styles.dialogList}>

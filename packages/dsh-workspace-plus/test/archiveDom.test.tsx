@@ -18,6 +18,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', async (importOriginal) =
       h('div', { 'data-wg-test-menu': '' }, anchor, (items ?? []).map((item) =>
         h('button', { key: item.id, type: 'button', 'data-wg-test-item': item.id, disabled: item.disabled === true, onClick: () => onSelect?.(item.id) }, item.label as React.ReactNode),
       )),
+    Modal: ({ open, title, children, footer }: Record<string, unknown>) => open === false ? null : h('div', { 'data-wg-test-modal': '', role: 'dialog' }, h('div', { 'data-wg-test-modal-title': '' }, title as React.ReactNode), children as React.ReactNode, h('div', { 'data-wg-test-modal-footer': '' }, footer as React.ReactNode)),
     Button: ({ children, onClick, ...rest }: Record<string, unknown>) => h('button', { type: 'button', onClick, ...rest }, children as React.ReactNode),
     Input: ({ value, onChange, ...rest }: Record<string, unknown>) => h('input', { value, onChange, ...rest }),
   }
@@ -85,7 +86,18 @@ async function openGroupMenu(container: HTMLElement): Promise<HTMLElement> {
   return head
 }
 
-describe('group archive all', () => {
+function dialog(): HTMLElement {
+  const found = document.body.querySelector<HTMLElement>('[data-wg-test-modal]')
+  if (found === null) throw new Error('no dialog is open')
+  return found
+}
+
+function confirmDialog(): void {
+  const buttons = Array.from(dialog().querySelectorAll<HTMLButtonElement>('[data-wg-test-modal-footer] button'))
+  buttons[buttons.length - 1]?.click()
+}
+
+describe('group archive and delete-with-archive', () => {
   it('archives the group sessions from the group row menu', async () => {
     const calls: string[][] = []
     const container = await mount({
@@ -112,4 +124,75 @@ describe('group archive all', () => {
     expect(calls).toEqual([['b']])
   })
 
+  it('does not delete the group when archiving is refused by active sessions', async () => {
+    const deleted: string[] = []
+    const container = await mount({
+      archiveGroupSessions: async () => ({ kind: 'active', count: 1 }),
+      deleteGroup: async (_w: string, groupId: string) => { deleted.push(groupId); return snapshot() },
+    })
+    const head = await openGroupMenu(container)
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    const box = dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')
+    if (box === null) throw new Error('the delete dialog has no archive checkbox')
+    await act(async () => { box.click() })
+    await act(async () => { confirmDialog(); await Promise.resolve(); await Promise.resolve() })
+    expect(deleted).toEqual([])
+    expect(document.body.querySelector('[data-wg-toast]')?.textContent).toContain('正在执行任务')
+  })
+
+  it('archives group sessions before deleting the group when the checkbox is ticked', async () => {
+    const order: string[] = []
+    const container = await mount({
+      archiveGroupSessions: async (ids: readonly string[]) => { order.push('archive:' + ids.join(',')); return { kind: 'archived', count: ids.length } },
+      deleteGroup: async (_w: string, groupId: string) => { order.push('delete:' + groupId); return snapshot() },
+    })
+    const head = await openGroupMenu(container)
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    const box = dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')
+    if (box === null) throw new Error('the delete dialog has no archive checkbox')
+    await act(async () => { box.click() })
+    await act(async () => { confirmDialog(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    expect(order).toEqual(['archive:a,b', 'delete:g1'])
+  })
+
+  it('deletes the group without archiving when the checkbox is left unticked', async () => {
+    const order: string[] = []
+    const container = await mount({
+      archiveGroupSessions: async () => { order.push('archive'); return { kind: 'archived', count: 0 } },
+      deleteGroup: async (_w: string, groupId: string) => { order.push('delete:' + groupId); return snapshot() },
+    })
+    const head = await openGroupMenu(container)
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    await act(async () => { confirmDialog(); await Promise.resolve(); await Promise.resolve() })
+    expect(order).toEqual(['delete:g1'])
+  })
+})
+
+describe('workspace delete with archive checkbox', () => {
+  it('archives the workspace sessions before deleting the workspace', async () => {
+    const order: string[] = []
+    const container = await mount({
+      archiveWorkspaceSessions: async (workspaceId: string) => { order.push('archive:' + workspaceId); return { kind: 'archived', count: 2 } },
+      deleteWorkspace: async (workspaceId: string) => { order.push('delete:' + workspaceId) },
+    })
+    const head = container.querySelector<HTMLElement>('.workspaceHead')
+    if (head === null) throw new Error('no workspace head')
+    const button = head.querySelector<HTMLButtonElement>('.rowAction')
+    if (button === null) throw new Error('workspace head has no action button')
+    await act(async () => button.click())
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    const box = dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')
+    if (box === null) throw new Error('the delete dialog has no archive checkbox')
+    await act(async () => { box.click() })
+    await act(async () => { confirmDialog(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    expect(order).toEqual(['archive:w1', 'delete:w1'])
+  })
 })

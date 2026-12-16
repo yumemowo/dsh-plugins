@@ -100,6 +100,10 @@ export interface RegionLabels {
   deleteGroup: string
   /** 会话分组菜单里的「归档所有会话」项，取官方 workspace 语言包的同名键 */
   archiveAllSessions: string
+  /** 删除会话分组的确认框里「同时归档该分组下的所有会话」勾选项 */
+  archiveSessionsOnDeleteGroup: string
+  /** 删除工作区的确认框里「同时归档该工作区下的所有会话」勾选项 */
+  archiveSessionsOnDeleteWorkspace: string
   /** 分组名对话框的标题（重命名时用） */
   renameGroup: string
   /** 分组行「更多操作」按钮的无障碍标签，分组名由调用方传入 */
@@ -371,6 +375,8 @@ export function regionLabels(
     groupNamePrompt: t('groupNamePrompt'),
     deleteGroup: t('deleteGroup'),
     archiveAllSessions: tw('menu.archiveAllSessions'),
+    archiveSessionsOnDeleteGroup: t('delete.archiveGroupSessions'),
+    archiveSessionsOnDeleteWorkspace: t('delete.archiveWorkspaceSessions'),
     renameGroup: t('renameGroup'),
     confirmDeleteGroup: (name: string) => t('delete.desc.group', { name }),
     groupActions: (name: string) => t('actions.group.aria', { name }),

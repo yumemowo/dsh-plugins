@@ -154,6 +154,12 @@ export interface RegionDataHooks {
 /** 区域组件需要的动作 */
 export interface RegionActions {
   /**
+   * 归档一个工作区内的全部未归档会话
+   *
+   * 走官方工作区控制器的 `archiveAllSessions`：任一会话有活动工作时整体拒绝，不写入
+   */
+  archiveWorkspaceSessions: (workspaceId: string) => Promise<ArchiveOutcome>
+  /**
    * 归档一组会话
    *
    * 官方没有按集合批量归档的接口，这里逐条调用 `archiveSession`
