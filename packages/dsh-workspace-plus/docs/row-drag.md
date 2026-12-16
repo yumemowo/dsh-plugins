@@ -367,6 +367,33 @@ orderSlots: Record<string, string[]>  // 段键 → 手动顺序，缺省表示�
 
 要收住这一条只需给 `zoneKeysAt` 加一个上界（走到本实例那一片的根就停）。今天没有那么做：单实例是设计前提，而单实例下这一截多余但无害。加第二个提供者之前，先把那个上界补上。
 
+## 与 dsh 0.3 官方拖拽的关系
+
+**dsh 0.3 没有全局拖拽服务、事件、插槽或统一框架。** 官方所谓「标准」是原生 HTML5 拖放加一组 MIME 约定，内部排序也仍是组件本地状态。因此本包的 `DragPlan` 引擎没有可整体迁移的目标，本轮保持自有协议不变；下面记录官方实际提供的约定与将来可以对齐的接口。
+
+官方使用的 MIME：
+
+| MIME | 写入方 | 读取方 |
+| --- | --- | --- |
+| `application/x-dsh-session` | `dsh-client-ui-workspace` 的 Session 行，值为 Session id | `dsh-client-ui-reference`（`session-drop.ts`）与 `dsh-client-ui-subagent`（`SessionDropZone.tsx`） |
+| `application/x-dsh-session-panel-section` | `dsh-client-ui-session-panel` | 同一插件内部 |
+| `application/x-dsh-model-order` | `dsh-client-ui-settings-models` | 同一插件内部 |
+| `application/x-dsh-file` | 文件拖放插件 | 文件相关放置目标 |
+
+官方 Session 行的 `dragstart` 写 `setData('application/x-dsh-session', sessionId)`：恒允许 `copy`，该行可重排时 `effectAllowed` 改为 `copyMove` 并同时写 `text/plain`。外部的 Session 放置目标在 `dragenter` / `dragover` / `drop` 上停止冒泡并把 `dropEffect` 设为 `copy`；源行在 `dragend` 看到 `dropEffect === 'copy'` 时丢弃待定重排。官方工作区行的拖拽只写 `text/plain`（值为 `row.key`）、`effectAllowed = 'move'`，且其组内排序由 `WorkspaceBrowser` 自身的 React 状态处理，不构成共享协议。
+
+`dsh-client-ui-primitives` 提供两个相关原语：`useRowDragPreview(className, inheritedProperties?)` 返回 `start` / `clear`，用离屏 `inert` 克隆与 `setDragImage` 作拖拽预览，并可按名复制 `--dsh-sidebar-row-padding`、`--dsh-sidebar-label-gap`、`--dsh-sidebar-paint-inset` 的计算值；`DropZone` 是放置目标卡片原语。官方工作区内部的 `useNativeDragAcceptance` 未导出，属于其内部实现。
+
+本包当前的做法是 `text/plain` 写 `wg-dnd:<sourceId>`、`effectAllowed = 'move'`、只用 `dropEffect === 'move'` 判断提交，且没有自定义拖拽预览。内部归组、排序、嵌套与置顶顺序都依赖这份计划引擎，与本包自己的 DOM 标记和落点检测绑定。
+
+将来若需要与外部插件互操作，可做的局部对齐（本轮未做）：
+
+- Session 行拖拽额外写 `application/x-dsh-session`（值为 Session id），保留 `wg-dnd:` 前缀载荷给本包命中层；可重排的场景把 `effectAllowed` 设为 `copyMove`，并在 `dragend` 遇到 `dropEffect === 'copy'` 时视为外部已接受，不再补交本包的重排。
+- 用 `useRowDragPreview` 替换浏览器默认拖拽预览，显式复制上述三个自定义属性。
+- `DropZone` 只适用于「外部会话拖入此处」的卡片式放置目标，本包的组头、行与整块落点仍由 `DragPlan` 的 `inside` / `order` 两档表达。
+
+换到上述对齐的信号是出现真实的跨插件拖放需求（例如把会话拖进引用输入框或右侧栏）；如果没有外部消费者，额外的 MIME 与预览只会扩大维护面。
+
 ## 性能边界：计划构造器的身份稳定
 
 行级 `memo` 按引用比对 props，而拖拽计划的构造器会随归组上下文到达每一行。构造器的依赖若来自每次渲染新建的数据（布局返回的段数组、快照里的顺序位表、按置顶档位合成的比较器），构造器每渲染换一次引用，整片行的 memo 随之整片失效——绿灯测试无法证明身份稳定，这条代价只能靠探针量出来。
@@ -537,4 +564,3 @@ jsdom 不做布局（`getBoundingClientRect()` 恒为零矩形）也不实现 `D
 
 `drag begin` 那行的 `zones` 是这次能落到的全部格子。里面没有你想落的那个分组，说明计划构造那一刻的数据里它还不存在；界面上有那一格而这里没有，就是计划少登记了一片。
 `hit` 那行的 `pointerZones` 是指针沿途压着的全部格子（近的在前），`check` 里那两项是最后选中的单位——两者对不上时，问题就在「片区占哪几格」或「一格归了谁」。
-
