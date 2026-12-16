@@ -57,6 +57,7 @@ function actions(): RegionActions {
     insertWorkspaceBefore: async () => {},
     renameWorkspace: async () => {},
     deleteWorkspace: async () => {},
+    archiveGroupSessions: async () => ({ kind: 'archived', count: 0 }),
     copyNotice: createCopyNotice(() => '复制失败，请重试'),
     searchResultLimit: 20,
     tWorkspace: workspaceTranslate(),

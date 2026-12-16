@@ -36,7 +36,7 @@ import { forkPlacement } from './data/forkPlacement.ts'
 import { registerCompareTab } from './compare.tsx'
 import { NS, en, zh } from './locales.ts'
 import { officialAddLabels, officialSessionLabels, timeLabel } from './official.ts'
-import type { RegionActions, AddWorkspaceActions, OfficialSessionActions } from './actions.ts'
+import type { ArchiveOutcome, RegionActions, AddWorkspaceActions, OfficialSessionActions } from './actions.ts'
 import { directoryFlowOccupant, directoryFlowSource } from './directoryFlow.ts'
 import { menuRegistryActions } from './menuRegistrySource.ts'
 import { menuIconOf } from './menuIcon.ts'
@@ -243,6 +243,26 @@ export function apply(ctx: Context): void {
   const loadGroups = (): Promise<WorkspaceGroupsSnapshot> => callSnapshot('list')
 
   /**
+   * 把归档拒绝归一成界面结果
+   *
+   * 官方客户端插件不共享错误类身份，因此按名称与 `rpcError.code` 判断
+   */
+  const archiveFailure = (reason: unknown): ArchiveOutcome => {
+    if (reason instanceof Error && reason.name === 'WorkspaceArchiveError') {
+      const rpcError = (reason as {
+        rpcError?: { code?: string; details?: { sessions?: readonly unknown[] } }
+      }).rpcError
+      if (rpcError?.code === 'workspace/sessions-active') {
+        return { kind: 'active', count: rpcError.details?.sessions?.length ?? 1 }
+      }
+      if (rpcError?.code === 'workspace/session-active') {
+        return { kind: 'active', count: 1 }
+      }
+    }
+    return { kind: 'failed' }
+  }
+
+  /**
    * 订阅分组快照的写入通知
    *
    * 写在宿主侧，界面本地的状态只能靠它知道「该 reload 一次」
@@ -426,6 +446,20 @@ export function apply(ctx: Context): void {
       hostInfo: hostInfoSource(ctx),
     }
     return {
+      archiveGroupSessions: async (sessionIds: readonly string[]): Promise<ArchiveOutcome> => {
+        const archived: string[] = []
+        for (const sessionId of sessionIds) {
+          try {
+            await uiWorkspace.archiveSession(sessionId as never)
+            archived.push(sessionId)
+          } catch (reason: unknown) {
+            if (archived.length > 0) ctx.emit('workspace/sessions-archived', archived as never)
+            return archiveFailure(reason)
+          }
+        }
+        if (archived.length > 0) ctx.emit('workspace/sessions-archived', archived as never)
+        return { kind: 'archived', count: archived.length }
+      },
       openSession: (sessionId: string) => {
         // 选中会话是导航事实，归官方 `uiWorkspace` 独占，本包不自行改选中态
         // 直接转调它，官方改导航行为时本包自动跟随

@@ -10,6 +10,7 @@
  *   - `vw:` 只有构造在这里，解析由消费侧按前缀切分，改动时两处都要看
  */
 import {
+  IconArchiveOutlineRegular,
   IconCopyOutlineRegular,
   IconEditOutlineRegular,
   IconNewChatOutlineRegular,
@@ -142,6 +143,7 @@ export function buildSessionMenuItems(input: SessionMenuInput): readonly MenuEnt
 
 /** 会话分组菜单条目 id，与 `GroupSection` 的分派一一对应 */
 export const GROUP_MENU = {
+  archiveAll: 'archive-all',
   rename: 'rename',
   delete: 'delete',
   copyId: 'copy-id',
@@ -156,6 +158,10 @@ export const VIRTUAL_WORKSPACE_MENU = {
 
 /** 分组行「更多操作」菜单的条目文案 */
 export interface GroupRowMenuInput {
+  /** 「归档所有会话」项文案 */
+  archiveAllLabel?: string | undefined
+  /** 组内已没有可归档的会话时禁用该项 */
+  archiveAllDisabled?: boolean | undefined
   /** 「重命名分组」项文案 */
   renameLabel: string
   /** 「复制分组 ID」项文案 */
@@ -192,6 +198,14 @@ export function buildVirtualWorkspaceMenuItems(
  */
 export function buildGroupMenuItems(input: GroupRowMenuInput): readonly MenuEntry[] {
   return [
+    ...(input.archiveAllLabel === undefined
+      ? []
+      : [{
+          id: GROUP_MENU.archiveAll,
+          label: input.archiveAllLabel,
+          icon: <IconArchiveOutlineRegular />,
+          ...(input.archiveAllDisabled === true ? { disabled: true } : {}),
+        }]),
     { id: GROUP_MENU.rename, label: input.renameLabel, icon: <IconEditOutlineRegular /> },
     { id: GROUP_MENU.copyId, label: input.copyIdLabel, icon: <IconCopyOutlineRegular /> },
     { id: GROUP_MENU.delete, label: input.deleteLabel, icon: <IconTrashOutlineRegular />, danger: true },

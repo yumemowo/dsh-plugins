@@ -149,6 +149,8 @@ export interface RegionListEdits {
 
 /** 列表侧消费的命令，都随行下发，因此是稳定引用 */
 export interface RegionListCommands {
+  /** 归档一个会话分组下的全部可见会话 */
+  archiveGroupAll: (workspaceId: string, groupId: string) => void
   selectSessionGroup: (workspaceId: string, sessionId: string, id: string) => void
   selectVirtualWorkspace: (workspaceId: string, id: string) => void
   selectParentGroup: (workspaceId: string, id: string) => void
@@ -711,6 +713,8 @@ function GroupNode({
   // 分组行在某个工作区体内，新建会话受该工作区的 session/create 权限约束
   const useWorkspaceAccess = scope.useWorkspaceAccess
   const canCreate = useWorkspaceAccess === undefined ? true : useWorkspaceAccess(workspaceId, 'session/create')
+  const canArchive =
+    useWorkspaceAccess === undefined ? true : useWorkspaceAccess(workspaceId, 'workspace/archiveAllSessions')
   const label = head.label ?? ''
   const body = rowsUnder(scope.outline, head)
   const nestedHeads = body.filter((row) => row.kind === 'workspaceHead')
@@ -731,6 +735,8 @@ function GroupNode({
       onToggle={() => expansion.toggleGroup({ workspaceId, groupId })}
       onRename={() => edits.onRenameGroup(workspaceId, groupId, label)}
       onDelete={() => edits.onDeleteGroup(workspaceId, groupId, label)}
+      {...(canArchive ? { onArchiveAll: () => commands.archiveGroupAll(workspaceId, groupId) } : {})}
+      archiveAllDisabled={(head.count ?? 0) === 0}
       {...(canCreate ? { onCreateSession: () => commands.createSessionIn(workspaceId, groupId) } : {})}
       copyId={commands.copyId}
       orderDragging={orderDragging}

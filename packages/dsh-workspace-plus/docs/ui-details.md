@@ -9,7 +9,7 @@
 | 行 | `...` 菜单 | 新建会话 |
 | --- | --- | --- |
 | 工作区 | 新建分组 / 重命名 / 移动到分组… ▸ / 移动到… ▸ / 删除工作区 | 在该工作区新建会话（与官方 `onCreate` 语义一致） |
-| 会话分组 | 重命名 / 删除会话分组 | 在该分组所属工作区新建会话，并归入该分组 |
+| 会话分组 | 归档所有会话 / 重命名 / 删除会话分组 | 在该分组所属工作区新建会话，并归入该分组 |
 | 工作区分组 | 重命名 / 删除工作区分组 | —（不渲染） |
 
 图标一律取 primitives：`IconEllipsisOutlineRegular` / `IconNewChatOutlineRegular` / `IconEditOutlineRegular` / `IconTrashOutlineRegular`。
@@ -147,7 +147,7 @@
 | 行 | 右键菜单条目 |
 | --- | --- |
 | 工作区 | 新建会话 / 新建分组 / 重命名 / 移动到分组… / 移动到… / 删除工作区 |
-| 分组 | 新建会话 / 重命名分组 / 复制分组 ID / 删除分组 |
+| 分组 | 新建会话 / 归档所有会话 / 重命名分组 / 复制分组 ID / 删除分组 |
 | 工作区分组 | 重命名工作区分组 / 复制分组 ID / 删除工作区分组 |
 | 会话 | 置顶会话 / 重命名 / 分叉 / 归档 / 复制 Session ID（+ 移动到… / 取消分组） |
 | 置顶区里的会话 | 与「会话」同一批条目（没有归组项） |
@@ -177,6 +177,10 @@
 | 分叉 / 归档 | 官方 `workspace` 的 `menu.fork` / `menu.archiveSession` | `IconBranchOutlineRegular` / `IconArchiveOutlineRegular` |
 | 复制 Session ID | 官方 `workspace` 的 `menu.sessionId` | `IconCopyOutlineRegular`（与官方那条同字形） |
 | 复制分组 ID | 本包 `copyGroupId` / `copyVirtualWorkspaceId` | `IconCopyOutlineRegular` |
+
+## 归档所有会话
+
+**会话分组菜单里的「归档所有会话」** 与官方工作区行的同名项对齐：文案取官方 `workspace` 命名包的 `menu.archiveAllSessions`，图标沿用 `IconArchiveOutlineRegular`，排在分组管理菜单第一项。它归档该分组内仍然存在且尚未归档的会话，逐条调用官方 `uiWorkspace.archiveSession`；遇到有活动工作的会话即停止，并按官方 `toast.workspaceSessionsActive.*` 提示。成功时按官方 `toast.workspaceSessionsArchived.*` 提示数量，并广播 `workspace/sessions-archived` 让下游插件按会话处理后续。组内没有可归档会话时该项禁用。
 
 「新建会话」的文案取官方 `sidebar` 新建按钮的**动词短语** `session.new.label`，与行内那枚按钮的无障碍标签（官方 `actions.newSession.aria`，带对象名）分工不同：菜单项是一次性动作，读作动词短语，与「新建分组 / 重命名 / 删除工作区」一致。图标取官方 `IconNewChatOutlineRegular`（官方新建会话按钮的字形），与本包行内那枚按钮同一个字形；菜单里「新建分组」带的是 `+`，两项因此一眼可分。因此 `regionLabels` 多绑一个官方 `sidebar` 命名空间（`tSidebar`），与本包 `t`、官方 `workspace` 三个座位并列。
 

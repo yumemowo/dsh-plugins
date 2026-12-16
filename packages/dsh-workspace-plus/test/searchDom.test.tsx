@@ -73,6 +73,7 @@ function props(wide = true): WorkspaceGroupsProps {
     insertWorkspaceBefore: async () => {},
     renameWorkspace: async () => {},
     deleteWorkspace: async () => {},
+    archiveGroupSessions: async () => ({ kind: 'archived', count: 0 }),
     ...shellSeats(),
     ...viewModeProps(),
   }

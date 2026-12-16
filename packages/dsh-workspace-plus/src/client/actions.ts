@@ -18,6 +18,12 @@ import type { CopyNoticeHandle } from './copyNotice.ts'
 import type { MenuRegistryFace } from './menuRegistry.ts'
 import type { RowSlotFace } from './rowSlots.ts'
 
+/** 一次归档尝试的结果，供界面决定提示哪种文案 */
+export type ArchiveOutcome =
+  | { readonly kind: 'archived'; readonly count: number }
+  | { readonly kind: 'active'; readonly count: number }
+  | { readonly kind: 'failed' }
+
 /** 工作区状态快照里区域用到的部分 */
 export interface WorkspaceState {
   items: readonly WorkspaceView[]
@@ -147,6 +153,12 @@ export interface RegionDataHooks {
 
 /** 区域组件需要的动作 */
 export interface RegionActions {
+  /**
+   * 归档一组会话
+   *
+   * 官方没有按集合批量归档的接口，这里逐条调用 `archiveSession`
+   */
+  archiveGroupSessions: (sessionIds: readonly string[]) => Promise<ArchiveOutcome>
   /**
    * 打开一个会话
    */

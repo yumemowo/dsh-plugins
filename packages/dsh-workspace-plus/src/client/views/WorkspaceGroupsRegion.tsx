@@ -83,6 +83,7 @@ import { useFlipMarker } from '../useFlipMarker.ts'
 import { UNGROUPED_KEY, expandedAt, indicatorOf, modeOf, pinnedOf, sessionGroupExpansionOf, sessionGroupKey, virtualExpansionOf, workspaceExpansionOf } from '../store/viewMode.ts'
 import type { SessionGroupRef, ViewModeStoreHandle } from '../store/viewMode.ts'
 import { CopyToast } from './components/CopyToast.tsx'
+import { notifyArchiveOutcome } from '../archiveNotice.ts'
 import { RegionLocaleProvider } from '../hooks/useLocale.ts'
 import { ExpansionProvider } from '../hooks/useExpansion.ts'
 import type { Expansion } from '../hooks/useExpansion.ts'
@@ -937,6 +938,7 @@ function useWorkspaceAdoption(
 
 /** 分组与工作区的建删改，以及新会话的落位与归组 */
 interface RegionGroupActions {
+  archiveGroupAll: (workspaceId: string, groupId: string) => void
   commitGroupNameDraft: () => void
   commitGroupDelete: () => void
   commitVirtualWorkspaceNameDraft: () => void
@@ -967,10 +969,32 @@ function useRegionGroupActions(
   ui: RegionUiState,
   expansion: ExpansionCommands,
   apply: (action: Promise<WorkspaceGroupsSnapshot>) => void,
+  sessions: SessionListState,
+  archivedSessionIds: readonly string[],
 ): RegionGroupActions {
   const { createGroup, renameGroup, deleteGroup, moveSession, moveGroupBefore, moveWorkspace,
     createVirtualWorkspace, renameVirtualWorkspace, deleteVirtualWorkspace, forgetWorkspace,
-    renameWorkspace, deleteWorkspace, focusEntry, startSession, setSegmentOrder } = props
+    renameWorkspace, deleteWorkspace, focusEntry, startSession, setSegmentOrder,
+    archiveGroupSessions, copyNotice, tWorkspace } = props
+  /** 归档结果统一写入通知源，文案取官方 workspace 语言包 */
+  const reportArchive = (outcome: Awaited<ReturnType<typeof archiveGroupSessions>>): void => {
+    notifyArchiveOutcome(copyNotice, tWorkspace, outcome)
+  }
+  /** 组内仍存在且未归档的会话 id，归档时不把失效或已归档的 id 交给宿主 */
+  const groupArchiveIds = (workspaceId: string, groupId: string): string[] => {
+    const groups = snapshot.byWorkspace[workspaceId] ?? []
+    const group = groups.find((each) => each.id === groupId)
+    if (group === undefined) return []
+    const archived = new Set(archivedSessionIds.map(String))
+    return group.sessionIds.filter(
+      (id) => sessions.byId[id as never] !== undefined && !archived.has(String(id)),
+    ).map(String)
+  }
+  const archiveGroupAll = (workspaceId: string, groupId: string): void => {
+    const ids = groupArchiveIds(workspaceId, groupId)
+    if (ids.length === 0) return
+    void archiveGroupSessions(ids).then(reportArchive)
+  }
   /** 提交建组或改名，空名与取消都不写 */
   const commitGroupNameDraft = (): void => {
     const draft = ui.overlay
@@ -1152,6 +1176,7 @@ function useRegionGroupActions(
   )
 
   return {
+    archiveGroupAll,
     commitGroupNameDraft,
     commitGroupDelete,
     commitVirtualWorkspaceNameDraft,
@@ -1589,7 +1614,9 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
   const { addWorkspace, commitFocusNew } = useWorkspaceAdoption(
     props, layout, snapshot, ui, expansion.commands, apply, sources.flowOccupied,
   )
-  const groupActions = useRegionGroupActions(props, snapshot, ui, expansion.commands, apply)
+  const groupActions = useRegionGroupActions(
+    props, snapshot, ui, expansion.commands, apply, sessions, archivedSessionIds,
+  )
   const nestActions = useRegionNestActions(props, snapshot, layout, ui, apply)
   const pickerActions = useRegionPickerActions(props, snapshot, ui, apply)
 

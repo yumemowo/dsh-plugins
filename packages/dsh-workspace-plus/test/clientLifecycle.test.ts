@@ -45,6 +45,7 @@ function fakeContext(options: {
   const warnings: unknown[][] = []
   const registered: unknown[] = []
   const opened: unknown[] = []
+  const emitted: { event: string; args: unknown[] }[] = []
   const connectionListeners: (() => void)[] = []
   const services: Record<string, unknown> = {
     sessions: {
@@ -90,6 +91,9 @@ function fakeContext(options: {
       if (event === 'connection/reset') connectionListeners.push(listener)
       return () => {}
     },
+    emit: (event: string, ...args: unknown[]) => {
+      emitted.push({ event, args })
+    },
     // 对照模式下 apply 会调 registerCompareTab，它经 ctx.inject 等 sidebarRightTabs
     // 这里给一个立即视为就绪的替身，缺了它会在注册前就 TypeError
     inject: (_deps: string[], callback: (injected: { get: (name: string) => unknown }) => unknown) => {
@@ -122,6 +126,7 @@ function fakeContext(options: {
     warnings,
     registered,
     opened,
+    emitted,
     /** 触发一次连接建立信号 */
     emitConnectionReset: () => {
       for (const listener of [...connectionListeners]) listener()
@@ -523,5 +528,76 @@ describe.skipIf(COMPARE_MODE)('client half fork placement', () => {
     await settle()
 
     expect(harness.warnings.flat()).toContain(failure)
+  })
+})
+
+/**
+ * 官方归档动作的适配
+ *
+ * 归档走官方 `uiWorkspace`，插件只把结果归一成三种界面结果，并按官方工作区菜单的做法
+ * 在成功之后广播 `workspace/sessions-archived`，让下游插件（例如 worktree 清理）跟上
+ */
+describe('client half archive actions', () => {
+  interface ArchiveHarness {
+    ctx: Context
+    archiveGroupSessions: (sessionIds: readonly string[]) => Promise<{ kind: string; count?: number }>
+  }
+
+  /** 挂上官方归档动作与记录调用的替身 */
+  function harness(options: {
+    calls: string[]
+    archiveAll?: (id: string) => Promise<readonly string[]>
+    archiveOne?: (id: string) => Promise<void>
+  }): { harness: ReturnType<typeof fakeContext>; actions: ArchiveHarness } {
+    const context = fakeContext({
+      services: {
+        uiWorkspace: {
+          archiveAllSessions: async (workspaceId: unknown) => {
+            options.calls.push(`all:${String(workspaceId)}`)
+            return options.archiveAll === undefined ? ['s-1'] : options.archiveAll(String(workspaceId))
+          },
+          archiveSession: async (sessionId: unknown) => {
+            options.calls.push(`one:${String(sessionId)}`)
+            if (options.archiveOne !== undefined) await options.archiveOne(String(sessionId))
+          },
+        },
+      },
+    })
+    apply(context.ctx)
+    const entry = context.registered[0] as {
+      inject: () => Pick<RegionActions, 'archiveGroupSessions'>
+    }
+    return { harness: context, actions: entry.inject() as unknown as ArchiveHarness }
+  }
+
+  it('archives group sessions one by one and stops at the first refusal', async () => {
+    const calls: string[] = []
+    const { harness: context, actions } = harness({
+      calls,
+      archiveOne: async (id) => {
+        if (id !== 's-2') return
+        const error = new Error('active') as Error & { rpcError: unknown }
+        error.name = 'WorkspaceArchiveError'
+        error.rpcError = { code: 'workspace/session-active', details: { activity: [] } }
+        throw error
+      },
+    })
+
+    const outcome = await actions.archiveGroupSessions(['s-1', 's-2', 's-3'])
+
+    expect(calls).toEqual(['one:s-1', 'one:s-2'])
+    expect(outcome).toEqual({ kind: 'active', count: 1 })
+    // 已经归档的那条仍要广播，后面的下游清理不必等整组完成
+    expect(context.emitted).toEqual([{ event: 'workspace/sessions-archived', args: [['s-1']] }])
+  })
+
+  it('reports a generic failure for unexpected archive errors', async () => {
+    const calls: string[] = []
+    const { actions } = harness({
+      calls,
+      archiveOne: async () => { throw new Error('boom') },
+    })
+
+    expect(await actions.archiveGroupSessions(['s-1'])).toEqual({ kind: 'failed' })
   })
 })

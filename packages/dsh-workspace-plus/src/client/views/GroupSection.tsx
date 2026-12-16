@@ -40,6 +40,10 @@ export interface GroupSectionProps {
   onToggle: () => void
   onRename: () => void
   onDelete: () => void
+  /** 归档本分组下的全部会话，缺省表示该行不提供这个入口 */
+  onArchiveAll?: (() => void) | undefined
+  /** 组内还有没有可归档的会话，没有时归档项禁用 */
+  archiveAllDisabled?: boolean | undefined
   /** 在该分组新建会话，缺省表示该行不提供新建入口 */
   onCreateSession?: (() => void) | undefined
   /** 把分组 id 写进剪贴板 */
@@ -62,6 +66,8 @@ export function GroupSection({
   onToggle,
   onRename,
   onDelete,
+  onArchiveAll,
+  archiveAllDisabled,
   onCreateSession,
   copyId,
   orderDragging,
@@ -98,12 +104,15 @@ export function GroupSection({
   const select = (id: string): void => {
     setMenuOpen(false)
     if (id === ROW_MENU.newSession) onCreateSession?.()
+    else if (id === GROUP_MENU.archiveAll) onArchiveAll?.()
     else if (id === GROUP_MENU.rename) onRename()
     else if (id === GROUP_MENU.copyId) copyId(groupId, labels.groupIdCopied)
     else if (id === GROUP_MENU.delete) onDelete()
   }
 
   const menuItems = buildGroupMenuItems({
+    archiveAllLabel: onArchiveAll === undefined ? undefined : labels.archiveAllSessions,
+    archiveAllDisabled,
     // 菜单项用通用动词，只有对话框标题才点明对象（见 RegionDialogs）
     renameLabel: labels.rename,
     copyIdLabel: labels.copyGroupId,

@@ -172,6 +172,7 @@ function props(focused: RootEntryAddress = ALL_ENTRIES): WorkspaceGroupsProps {
     insertWorkspaceBefore: async () => {},
     renameWorkspace: async () => {},
     deleteWorkspace: async () => {},
+    archiveGroupSessions: async () => ({ kind: 'archived', count: 0 }),
     searchResultLimit: 20,
     t: regionTranslate(),
     tWorkspace: workspaceTranslate(),

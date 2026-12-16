@@ -253,6 +253,7 @@ export function regionProps(overrides: Partial<WorkspaceGroupsProps> = {}): Work
     insertWorkspaceBefore: async () => {},
     renameWorkspace: async () => {},
     deleteWorkspace: async () => {},
+    archiveGroupSessions: async () => ({ kind: 'archived', count: 0 }),
     searchResultLimit: 20,
     t: regionTranslate(),
     tWorkspace: workspaceTranslate(),

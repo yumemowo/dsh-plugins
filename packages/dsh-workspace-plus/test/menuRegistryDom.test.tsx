@@ -89,6 +89,7 @@ function props(overrides: Partial<WorkspaceGroupsProps> = {}): WorkspaceGroupsPr
     insertWorkspaceBefore: async () => {},
     renameWorkspace: async () => {},
     deleteWorkspace: async () => {},
+    archiveGroupSessions: async () => ({ kind: 'archived', count: 0 }),
     ...shellSeats(),
     ...viewModeProps(),
     ...overrides,

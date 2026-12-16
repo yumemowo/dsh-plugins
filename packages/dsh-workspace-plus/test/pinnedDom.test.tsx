@@ -168,6 +168,7 @@ function props(overrides: Partial<WorkspaceGroupsProps> = {}): WorkspaceGroupsPr
     insertWorkspaceBefore: async () => {},
     renameWorkspace: async () => {},
     deleteWorkspace: async () => {},
+    archiveGroupSessions: async () => ({ kind: 'archived', count: 0 }),
     ...shellSeats(),
     // 置顶项的文案与可用性跟着该行自己的状态走，因此这里按「已置顶行」的形态给一份
     menuRegistry: registryStub({ pin: { pinned: true, canPin: true } }),
