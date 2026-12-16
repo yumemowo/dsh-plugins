@@ -98,7 +98,7 @@ export interface SessionRowScope {
    * 不转交的话占用者拿到 undefined 就当函数调，插槽整条崩掉
    */
   standardHooks: StandardHooks
-  /** 当前对端能不能对这个会话调某个动作，供本包自有的置顶与双击改名门控 */
+  /** 当前对端能不能对这个会话调某个动作，供本包自有的置顶与双击改名门控，缺省表示不额外限制 */
   useSessionAccess?: ((sessionId: string, action: string) => boolean) | undefined
   /** 把一个标识写进剪贴板，会话行复制自己的 id 时用它 */
   copyId: CopyId

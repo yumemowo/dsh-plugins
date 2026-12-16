@@ -197,7 +197,7 @@ function SessionRowViewImpl({
   const { labels } = useLocale()
   const open = () => onOpenSession(sessionId)
   const rowRef = useRef<HTMLDivElement | null>(null)
-  // 空白会话显示「新会话」固定名，有内容但没有存储标题的会话显示「未命名」，不再回落到目录名或 id
+  // 空白会话显示「新会话」固定名，有内容但没有存储标题的会话显示「未命名」
   const shownTitle =
     title === null ? labels.newSession : title === '' ? labels.untitled : title
   // macOS 上「点进来那一击」不会送达，紧接着那一次按下已经是 detail 2 并直接触发 dblclick

@@ -21,13 +21,13 @@ import type { Fiber } from '@deepseek-ai/cordis'
  */
 async function mountHello(config?: HelloConfig) {
   const ctx = new Context()
-  // 0.3 起 systemPrompt 依赖 sessionProjections，后者又依赖 sessionData，测试用真实的最小服务链
+  // systemPrompt 依赖 sessionProjections，后者又依赖 sessionData，测试用真实的最小服务链
   await ctx.plugin(PersistedSessionData)
   await ctx.plugin(SessionProjections)
   await ctx.plugin(systemPrompt)
   await ctx.plugin(ToolRuntime)
   const fiber = await ctx.plugin(helloPlugin, config)
-  // 0.3 起工具执行由选定的根注册表承担，测试里装一个原生根注册表
+  // 工具执行由选定的根注册表承担，测试里装一个原生根注册表
   ctx.tools.setRoot(new NativeToolRegistry())
   return { ctx, fiber }
 }

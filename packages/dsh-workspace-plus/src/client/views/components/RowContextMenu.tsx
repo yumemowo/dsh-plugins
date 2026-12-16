@@ -39,7 +39,6 @@ interface AnchorPoint {
  *
  * 指针坐标就是菜单该出现的位置。键盘（菜单键）触发的 contextmenu 没有指针坐标，浏览器给的是 (0,0)
  * 那时退回量行自身，菜单落在行旁而不是被丢到窗口左上角
- * @returns 面板定位点
  */
 function pointAt(event: RowContextMenuEvent): AnchorPoint {
   if (event.clientX !== 0 || event.clientY !== 0) {

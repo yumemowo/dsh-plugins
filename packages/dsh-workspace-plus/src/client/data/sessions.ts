@@ -16,7 +16,6 @@ import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/cl
 import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SessionRow } from './types.ts'
 
-/** 会话是否为侧边栏不展示的来源：子代理与侧栏会话都不进列表 */
 function isHiddenOrigin(summary: SessionSummary): boolean {
   return summary.origin === 'subagent' || summary.origin === 'side'
 }
@@ -132,7 +131,6 @@ function rowFacts(
   }
 }
 
-/** 从投影值里取一个字符串字段，形状不对时退回 undefined */
 function projectedString(values: unknown, key: string): string | undefined {
   if (values === undefined || values === null) return undefined
   const value = Reflect.get(values as object, key)
@@ -142,7 +140,7 @@ function projectedString(values: unknown, key: string): string | undefined {
 /**
  * 一个会话实际工作的目录
  *
- * 与官方 `selectSessionDirectory` 同口径：先读宿主投影的 `workingDirectory`（列表投影面，再读摘要保留的那一份），最后退回摘要里的 `cwd`
+ * 与官方 `selectSessionDirectory` 同口径：依次读列表投影与摘要保留的 `workingDirectory`，再退回摘要里的 `cwd`
  * 行上显示的是会话工作所在的 checkout，分组归属仍看工作区头部登记的原始项目目录
  */
 export function sessionDirectory(
@@ -182,7 +180,7 @@ export function toSessionRow(
   const row: SessionRow = {
     id: String(summary.id),
     // 空白会话不进搜索、也不显示标题：与官方 `sessionTitle` 一样取空串，由渲染期套语言包的「新会话」固定名
-    // 存储的标题去掉首尾空白；未命名（空串）由渲染期套语言包的「未命名」固定名，不再回落到目录名或 id
+    // 存储的标题去掉首尾空白；未命名（空串）由渲染期套语言包的「未命名」固定名
     title: blank ? '' : (summary.title?.trim() ?? ''),
     blank,
     ...facts,

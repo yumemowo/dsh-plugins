@@ -297,7 +297,7 @@ describe('AddWorkspaceControl', () => {
   })
 
   it('hands the occupant the renderer factory renderer it calls', () => {
-    // 目录选择器占用者在 dsh 0.3 里经 renderFactorySlot 渲染目录浏览器
+    // 目录选择器占用者经 renderFactorySlot 渲染目录浏览器
     // 缺这一格它一调用就抛 TypeError，崩溃会退位整个 sidebar.workspaces 注册项
     const renderFactorySlot = ((): null => null) as unknown as RenderFactorySlot
     const { actions } = face({
