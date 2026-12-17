@@ -144,6 +144,12 @@
 
 排布是「本包的置顶项 → 注册表那段 → 分隔线 → 本包的归组项」。置顶项排在注册表之前，因为官方把置顶放在它那一组的最前（`order: 100`），本包接替那一项时位置要对上。
 
+### 为什么行操作区与悬浮卡片仍用本包的开合状态
+
+官方 `ctx.contextMenus.opener` 是一个只读的 `ObservableSnapshot<string | null>`，只在官方共享弹出面板被打开时写入：`contextMenus.open(target, point, { opener })`、`contextMenu.button` 工厂与 `getTriggerProps(..., opener)` 三条路径都走 `open`，关闭面板时清回 `null`。`contextMenus.resolve(target)` 不触碰这个源，本包也没有写入它的入口。
+
+本包的行内 `...` 菜单与行右键菜单都自己渲染 `Menu` 面板，只从注册表取条目来源，不调用 `ContextMenus.open`。接入官方 `opener` 需要改为打开官方共享弹出面板，那是一次面板替换：同一目标在两种入口下会得到同一批条目，而右键菜单比 `...` 菜单多一项「新建会话」；行内子菜单与分组行两类容器也没有对应的官方目标种类。因此本包保留行自己的开合状态（`menuOpen` / `contextMenu.open`），据此计算 `panelOpen`、驱动行操作区的 `aria-expanded` 与悬浮卡片 `disabled`。
+
 ### 工作区行那两项为什么由本包实现
 
 官方 `workspace.rename` / `workspace.delete` 的 `run` 并不直接执行，它只是往 `workspaceActionRequest` 这个源里写一次请求：

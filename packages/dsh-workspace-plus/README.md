@@ -131,7 +131,7 @@ dsh plugin --profile web add ./packages/dsh-workspace-plus
 - Schedule 告警标记（会话状态点已提供）
 - 工作区选择器搜索框增强（名称与路径模糊匹配、键盘 Enter/Escape、最多 6 行、同名最短后缀）；当前选择器已有本地名称搜索——见 [待办调查](docs/todo-upgrade-investigations.md)
 - 官方快捷键接线（Mod+K 搜索、Mod+O 添加工作区等）——见 [待办调查](docs/todo-upgrade-investigations.md)
-- 打开菜单时通过官方 `opener` 让行操作区保持可见、抑制悬浮卡片；本包自行管理菜单开合状态，见 [待办调查](docs/todo-upgrade-investigations.md)
+- 菜单打开期间行操作区保持可见、悬浮卡片让位由本包自己的开合状态管理，未接入官方 `opener`（它只由官方共享弹出面板发布），见 [与官方实现的复用关系](docs/official-reuse.md#为什么行操作区与悬浮卡片仍用本包的开合状态)
 
 行拖拽已提供（会话归组与移出分组、置顶区排序、会话分组与工作区排序、工作区归组与嵌套），机制与顺序存储见 [行拖拽](docs/row-drag.md)。会话在段内的手动排序已撤回——会话行只做归组与移出。拖拽覆盖的是本包自己的分组结构，与官方「视图选项里的排序」不是同一项能力。
 
