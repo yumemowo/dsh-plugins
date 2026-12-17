@@ -52,6 +52,13 @@ import {
 } from '../data/sessions.ts'
 import { frontPinnedRows, pinRanks, pinnedEntries, reconcilePinned } from '../data/pinned.ts'
 import {
+  hidePendingGroups,
+  pendingHiddenSessionIds,
+  pendingHiddenWorkspaceIds,
+  withHiddenSessionIds,
+} from '../data/pendingDelete.ts'
+import type { PendingDelete, PendingDeleteInput } from '../data/pendingDelete.ts'
+import {
   adoptWrite,
   initialBookkeeping,
   requestReload,
@@ -150,7 +157,7 @@ interface RegionSources {
 interface SnapshotFeed {
   snapshot: WorkspaceGroupsSnapshot
   /** 执行一次「宿主回整份快照」的改动 */
-  apply: (action: Promise<WorkspaceGroupsSnapshot>) => void
+  apply: (action: Promise<WorkspaceGroupsSnapshot>) => Promise<void>
 }
 
 /** 工作区与根节点的派生布局 */
@@ -412,8 +419,8 @@ function useSnapshotFeed(
   useEffect(() => onReady(() => reload()), [onReady, reload])
 
   const apply = useCallback(
-    (action: Promise<WorkspaceGroupsSnapshot>) => {
-      void action.then(
+    (action: Promise<WorkspaceGroupsSnapshot>): Promise<void> => {
+      return action.then(
         (next) => {
           if (!mounted.current) return
           const normalized = normalizeSnapshot(next)
@@ -875,7 +882,7 @@ function useWorkspaceAdoption(
   snapshot: WorkspaceGroupsSnapshot,
   ui: RegionUiState,
   expansion: ExpansionCommands,
-  apply: (action: Promise<WorkspaceGroupsSnapshot>) => void,
+  apply: (action: Promise<WorkspaceGroupsSnapshot>) => Promise<void>,
   flowOccupied: boolean,
 ): WorkspaceAdoption {
   // 普通函数而不是 `useCallback`：它的身份从没被观察过
@@ -969,7 +976,8 @@ function useRegionGroupActions(
   snapshot: WorkspaceGroupsSnapshot,
   ui: RegionUiState,
   expansion: ExpansionCommands,
-  apply: (action: Promise<WorkspaceGroupsSnapshot>) => void,
+  apply: (action: Promise<WorkspaceGroupsSnapshot>) => Promise<void>,
+  beginPendingDelete: (input: PendingDeleteInput) => () => void,
   workspaces: readonly WorkspaceView[],
   sessions: SessionListState,
   archivedSessionIds: readonly string[],
@@ -1011,20 +1019,36 @@ function useRegionGroupActions(
   const commitGroupDelete = (archiveSessions: boolean): void => {
     const draft = ui.overlay
     if (draft?.kind !== 'group-delete') return
+    const { workspaceId, groupId } = draft
     ui.openOverlay(null)
     if (archiveSessions) {
-      const ids = groupArchiveIds(draft.workspaceId, draft.groupId)
+      const ids = groupArchiveIds(workspaceId, groupId)
       if (ids.length === 0) {
-        apply(deleteGroup(draft.workspaceId, draft.groupId))
+        void apply(deleteGroup(workspaceId, groupId))
         return
       }
-      void archiveGroupSessions(ids).then((outcome) => {
+      // 确认那一刻先把分组与组内会话一起隐去，归档与删除在后台完成；失败再恢复显示
+      const clearPending = beginPendingDelete({
+        kind: 'group',
+        workspaceId,
+        groupId,
+        sessionIds: ids,
+      })
+      void archiveGroupSessions(ids).then(async (outcome) => {
         reportArchive(outcome)
-        if (outcome.kind === 'archived') apply(deleteGroup(draft.workspaceId, draft.groupId))
+        if (outcome.kind !== 'archived') {
+          clearPending()
+          return
+        }
+        await apply(deleteGroup(workspaceId, groupId))
+        clearPending()
+      }).catch((reason: unknown) => {
+        clearPending()
+        debugWarn('group delete failed', reason)
       })
       return
     }
-    apply(deleteGroup(draft.workspaceId, draft.groupId))
+    void apply(deleteGroup(workspaceId, groupId))
   }
 
   /**
@@ -1086,22 +1110,33 @@ function useRegionGroupActions(
   }
 
   /**
-   * 删除工作区
-   *
-   * 先删注册再清分组元数据：工作区没了，它名下的会话分组与根节点归属记录都再也不会被渲染
-   * 留着就是读不到的记录
-   * 反过来的话，清理成功而删工作区失败会把分组提前丢掉
-   * 两处清理由既有的 `deleteGroup` / `forgetWorkspace` 承担，不新增宿主接口
-   *
-   * 每一步都回整份快照，取最后一步的那份即可，删工作区本身不动分组元数据
-   * 因此最终状态就是最后一次清理的结果，没有分组可清时退回删工作区前的本地值
-   */
+ * 删除工作区
+ *
+ * 先删注册再清分组元数据：工作区没了，它名下的会话分组与根节点归属记录都再也不会被渲染
+ * 留着就是读不到的记录
+ * 反过来的话，清理成功而删工作区失败会把分组提前丢掉
+ * 两处清理由既有的 `deleteGroup` / `forgetWorkspace` 承担，不新增宿主接口
+ *
+ * 每一步都回整份快照，取最后一步的那份即可，删工作区本身不动分组元数据
+ * 因此最终状态就是最后一次清理的结果，没有分组可清时退回删工作区前的本地值
+ *
+ * 勾了同时归档时，确认那一刻先把工作区与它的会话一起隐去，再跑归档与删除；失败则恢复
+ */
   const commitWorkspaceDelete = (archiveSessions: boolean): void => {
     const draft = ui.overlay
     if (draft?.kind !== 'workspace-delete') return
     const { workspaceId } = draft
     ui.openOverlay(null)
     const orphanGroups = snapshot.byWorkspace[workspaceId] ?? []
+    const deleteAfterArchive = async (): Promise<void> => {
+      await apply(
+        deleteWorkspace(workspaceId).then(async () => {
+          let next = await forgetWorkspace(workspaceId)
+          for (const group of orphanGroups) next = await deleteGroup(workspaceId, group.id)
+          return next
+        }),
+      )
+    }
     if (archiveSessions) {
       const workspace = workspaces.find((item) => String(item.workspaceId) === workspaceId)
       const sessionIds = archivableSessionIds(
@@ -1109,34 +1144,32 @@ function useRegionGroupActions(
         sessions,
         archivedSessionIds,
       )
-      const deleteAfterArchive = (): void => {
-        apply(
-          deleteWorkspace(workspaceId).then(async () => {
-            let next = await forgetWorkspace(workspaceId)
-            for (const group of orphanGroups) next = await deleteGroup(workspaceId, group.id)
-            return next
-          }),
-        )
-      }
       if (sessionIds.length === 0) {
-        deleteAfterArchive()
+        void deleteAfterArchive()
         return
       }
-      void archiveWorkspaceSessions(workspaceId).then((outcome) => {
+      // 与删除分组同样先隐去工作区及它的会话，写入成功后再撤掉隐藏
+      const clearPending = beginPendingDelete({
+        kind: 'workspace',
+        workspaceId,
+        sessionIds: [...(workspace?.sessionIds ?? [])].map(String),
+      })
+      void archiveWorkspaceSessions(workspaceId).then(async (outcome) => {
         reportArchive(outcome)
-        if (outcome.kind !== 'archived') return
-        deleteAfterArchive()
+        if (outcome.kind !== 'archived') {
+          clearPending()
+          return
+        }
+        await deleteAfterArchive()
+        clearPending()
+      }).catch((reason: unknown) => {
+        clearPending()
+        debugWarn('workspace delete failed', reason)
       })
       return
     }
-    apply(
-      deleteWorkspace(workspaceId).then(async () => {
-        // 先把这个工作区从根节点的归属里摘掉：干净的分组不该永久挂着一个已删除的 id
-        let next = await forgetWorkspace(workspaceId)
-        for (const group of orphanGroups) next = await deleteGroup(workspaceId, group.id)
-        return next
-      }),
-    )
+    // 先把这个工作区从根节点的归属里摘掉：干净的分组不该永久挂着一个已删除的 id
+    void deleteAfterArchive()
   }
 
   /**
@@ -1268,7 +1301,7 @@ function useRegionNestActions(
   snapshot: WorkspaceGroupsSnapshot,
   layout: RegionLayout,
   ui: RegionUiState,
-  apply: (action: Promise<WorkspaceGroupsSnapshot>) => void,
+  apply: (action: Promise<WorkspaceGroupsSnapshot>) => Promise<void>,
 ): RegionNestActions {
   const { moveWorkspace, insertWorkspaceBefore, moveVirtualWorkspaceBefore,
     nestWorkspaces, unnestWorkspaces, setNested } = props
@@ -1526,7 +1559,7 @@ function useRegionPickerActions(
   props: WorkspaceGroupsProps,
   snapshot: WorkspaceGroupsSnapshot,
   ui: RegionUiState,
-  apply: (action: Promise<WorkspaceGroupsSnapshot>) => void,
+  apply: (action: Promise<WorkspaceGroupsSnapshot>) => Promise<void>,
 ): RegionPickerActions {
   const { focusEntry, togglePinned } = props
 
@@ -1591,13 +1624,57 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
   const { notice, copyId } = props
 
   const sources = useRegionSources(props)
-  const { labels, workspaces, archivedSessionIds, pinnedSessionIds,
+  const { labels, workspaces: allWorkspaces, archivedSessionIds: storedArchivedSessionIds, pinnedSessionIds,
     sessions, statusSnapshot, home, official } = sources
 
   const standardHooks = useStandardHooks(props)
   const localViewOptions = useLocalViewOptionsValue(props)
   const { mode: viewMode, indicator, pinnedOptions } = localViewOptions
-  const { snapshot, apply } = useSnapshotFeed(props.loadGroups, props.onReady)
+  const { snapshot: storedSnapshot, apply } = useSnapshotFeed(props.loadGroups, props.onReady)
+
+  /**
+   * 正在进行的删除
+   *
+   * 勾了「同时归档会话」时后台要逐条归档再删对象
+   * 确认那一刻起这部分会话与对象就先从界面隐去
+   * 写入完成或失败后由各自的操作撤掉这一层隐藏
+   */
+  const [pendingDeletes, setPendingDeletes] = useState<readonly PendingDelete[]>([])
+  const pendingKey = useRef(0)
+  const beginPendingDelete = useCallback((input: PendingDeleteInput): () => void => {
+    pendingKey.current += 1
+    const key = pendingKey.current
+    setPendingDeletes((current) => [...current, { ...input, key }])
+    let cleared = false
+    return () => {
+      if (cleared) return
+      cleared = true
+      setPendingDeletes((current) => current.filter((entry) => entry.key !== key))
+    }
+  }, [])
+  const pendingSessionIds = useMemo(
+    () => pendingHiddenSessionIds(pendingDeletes),
+    [pendingDeletes],
+  )
+  const pendingWorkspaceIds = useMemo(
+    () => pendingHiddenWorkspaceIds(pendingDeletes),
+    [pendingDeletes],
+  )
+  const archivedSessionIds = useMemo(
+    () => withHiddenSessionIds(storedArchivedSessionIds, pendingSessionIds),
+    [storedArchivedSessionIds, pendingSessionIds],
+  )
+  const workspaces = useMemo(
+    () =>
+      pendingWorkspaceIds.size === 0
+        ? allWorkspaces
+        : allWorkspaces.filter((workspace) => !pendingWorkspaceIds.has(String(workspace.workspaceId))),
+    [allWorkspaces, pendingWorkspaceIds],
+  )
+  const snapshot = useMemo(
+    () => hidePendingGroups(storedSnapshot, pendingDeletes),
+    [storedSnapshot, pendingDeletes],
+  )
   const layout = useRegionLayout(workspaces, snapshot, labels)
 
   /**
@@ -1647,13 +1724,28 @@ export function WorkspaceGroupsRegion(props: WorkspaceGroupsProps): ReactElement
   const now = Date.now()
 
   const { searchResult, openSearchResult } = useSearchResults(
-    props, sources, snapshot, layout, expansion.commands, search, ui, settling,
+    props,
+    { ...sources, workspaces, archivedSessionIds },
+    snapshot,
+    layout,
+    expansion.commands,
+    search,
+    ui,
+    settling,
   )
   const { addWorkspace, commitFocusNew } = useWorkspaceAdoption(
     props, layout, snapshot, ui, expansion.commands, apply, sources.flowOccupied,
   )
   const groupActions = useRegionGroupActions(
-    props, snapshot, ui, expansion.commands, apply, workspaces, sessions, archivedSessionIds,
+    props,
+    snapshot,
+    ui,
+    expansion.commands,
+    apply,
+    beginPendingDelete,
+    workspaces,
+    sessions,
+    archivedSessionIds,
   )
   const nestActions = useRegionNestActions(props, snapshot, layout, ui, apply)
   const pickerActions = useRegionPickerActions(props, snapshot, ui, apply)

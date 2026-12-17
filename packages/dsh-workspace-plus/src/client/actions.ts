@@ -163,7 +163,8 @@ export interface RegionActions {
   /**
    * 归档一组会话
    *
-   * 官方没有按集合批量归档的接口，这里逐条调用 `archiveSession`
+   * 官方只有按工作区的原子批量 `archiveAllSessions` 与单条的 `archiveSession`
+   * 分组可能只是工作区的一部分，这里逐条调用 `archiveSession`
    */
   archiveGroupSessions: (sessionIds: readonly string[]) => Promise<ArchiveOutcome>
   /**

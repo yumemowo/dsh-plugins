@@ -180,9 +180,9 @@
 
 ## 归档所有会话与删除时归档
 
-**会话分组菜单里的「归档所有会话」** 与官方工作区行的同名项对齐：文案取官方 `workspace` 命名包的 `menu.archiveAllSessions`，图标沿用 `IconArchiveOutlineRegular`，排在分组管理菜单第一项。它归档该分组内仍然存在且尚未归档的会话，逐条调用官方 `uiWorkspace.archiveSession`；遇到有活动工作的会话即停止，并按官方 `toast.workspaceSessionsActive.*` 提示。成功时按官方 `toast.workspaceSessionsArchived.*` 提示数量，并广播 `workspace/sessions-archived` 让下游插件按会话处理后续。组内没有可归档会话时该项禁用。
+**会话分组菜单里的「归档所有会话」** 与官方工作区行的同名项对齐：文案取官方 `workspace` 命名包的 `menu.archiveAllSessions`，图标沿用 `IconArchiveOutlineRegular`，排在分组管理菜单第一项。它归档该分组内仍然存在且尚未归档的会话，逐条调用官方 `uiWorkspace.archiveSession`；遇到有活动工作的会话即停止，并按官方 `toast.workspaceSessionsActive.*` 提示。官方只有按工作区的原子批量 `archiveAllSessions` 与单条的 `archiveSession`，没有按任意会话集合归档的接口，而分组可能只覆盖工作区的一部分，因此这里不能复用前者。成功时按官方 `toast.workspaceSessionsArchived.*` 提示数量，并广播 `workspace/sessions-archived` 让下游插件按会话处理后续。组内没有可归档会话时该项禁用。
 
-**删除工作区或会话分组的确认框** 各带一个「同时归档…下的所有会话」勾选项，默认不勾。勾选后先执行归档，归档成功才继续原来的删除流程；归档因活动会话被拒或失败时中止删除并弹出与上面相同的提示。删除工作区时走官方原子接口 `uiWorkspace.archiveAllSessions`；删除会话分组时按组内会话逐条归档。确认框的说明随勾选状态改词：勾选前保持旧说明，勾选后改为同一句式，说明删除前会先归档其中的全部会话。勾选项按官方访问 Hook 与可用性门控：对工作区没有 `workspace/archiveAllSessions` 权限、或对组内任一未归档会话没有 `workspace/archiveSession` 权限，或者名下已没有可归档会话时，勾选项禁用且保持不勾。访问 Hook 只在渲染期调用，提交时沿用当时算出的勾选状态。工作区分组的删除只解散分组，不提供归档勾选项。
+**删除工作区或会话分组的确认框** 各带一个「同时归档…下的所有会话」勾选项，默认不勾。勾选后先执行归档，归档成功才继续原来的删除流程；归档因活动会话被拒或失败时中止删除并弹出与上面相同的提示。删除工作区时走官方原子接口 `uiWorkspace.archiveAllSessions`；删除会话分组时按组内会话逐条归档。确认框的说明随勾选状态改词：勾选前保持旧说明，勾选后改为同一句式，说明删除前会先归档其中的全部会话。勾选项按官方访问 Hook 与可用性门控：对工作区没有 `workspace/archiveAllSessions` 权限、或对组内任一未归档会话没有 `workspace/archiveSession` 权限，或者名下已没有可归档会话时，勾选项禁用且保持不勾。访问 Hook 只在渲染期调用，提交时沿用当时算出的勾选状态。**确认后待删对象与它的会话立刻从界面隐去**（分组走 `byWorkspace` 过滤，工作区从列表剔除，会话并入渲染用的隐藏集合），归档与删除在后台完成，因此用户看到的是一次性删除，而不是会话逐条消失后分组才消失；归档被拒或写入失败时撤掉隐藏、恢复原样。工作区分组的删除只解散分组，不提供归档勾选项。
 
 「新建会话」的文案取官方 `sidebar` 新建按钮的**动词短语** `session.new.label`，与行内那枚按钮的无障碍标签（官方 `actions.newSession.aria`，带对象名）分工不同：菜单项是一次性动作，读作动词短语，与「新建分组 / 重命名 / 删除工作区」一致。图标取官方 `IconNewChatOutlineRegular`（官方新建会话按钮的字形），与本包行内那枚按钮同一个字形；菜单里「新建分组」带的是 `+`，两项因此一眼可分。因此 `regionLabels` 多绑一个官方 `sidebar` 命名空间（`tSidebar`），与本包 `t`、官方 `workspace` 三个座位并列。
 

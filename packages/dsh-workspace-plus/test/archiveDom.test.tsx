@@ -173,6 +173,56 @@ describe('group archive and delete-with-archive', () => {
     expect(order).toEqual(['archive:a,b', 'delete:g1'])
   })
 
+  it('hides the group and its sessions as soon as the delete is confirmed', async () => {
+    let finishArchive: () => void = () => {}
+    let hiddenWhileDeleting = false
+    const container = await mount({
+      archiveGroupSessions: (ids: readonly string[]) =>
+        new Promise((resolve) => {
+          finishArchive = () => resolve({ kind: 'archived', count: ids.length })
+        }),
+      deleteGroup: async () => {
+        hiddenWhileDeleting =
+          container.querySelector('.groupHead') === null &&
+          !container.textContent?.includes('会话 a') &&
+          !container.textContent?.includes('会话 b')
+        return snapshot()
+      },
+    })
+    const head = await openGroupMenu(container)
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    await act(async () => { dialogBox().click() })
+    await act(async () => { confirmDialog() })
+    expect(container.querySelector('.groupHead')).toBeNull()
+    expect(container.textContent).not.toContain('会话 a')
+    await act(async () => { finishArchive(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    expect(hiddenWhileDeleting).toBe(true)
+    expect(container.querySelector('.groupHead')).toBeNull()
+  })
+
+  it('restores the group when archiving is refused while the delete is pending', async () => {
+    let finishArchive: (outcome: { kind: 'active'; count: number }) => void = () => {}
+    const container = await mount({
+      archiveGroupSessions: () => new Promise((resolve) => { finishArchive = resolve }),
+    })
+    const head = await openGroupMenu(container)
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    await act(async () => { dialogBox().click() })
+    await act(async () => { confirmDialog() })
+    expect(container.querySelector('.groupHead')).toBeNull()
+    await act(async () => {
+      finishArchive({ kind: 'active', count: 1 })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(container.querySelector('.groupHead')).not.toBeNull()
+    expect(container.textContent).toContain('会话 a')
+  })
+
   it('rewords the group delete description according to the checkbox', async () => {
     const container = await mount()
     const head = await openGroupMenu(container)
@@ -285,6 +335,37 @@ describe('workspace delete with archive checkbox', () => {
     await act(async () => { box.click() })
     await act(async () => { confirmDialog(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
     expect(order).toEqual(['archive:w1', 'delete:w1'])
+  })
+
+  it('hides the workspace and its sessions as soon as the delete is confirmed', async () => {
+    let finishArchive: () => void = () => {}
+    let hiddenWhileDeleting = false
+    const container = await mount({
+      archiveWorkspaceSessions: () =>
+        new Promise((resolve) => {
+          finishArchive = () => resolve({ kind: 'archived', count: 2 })
+        }),
+      deleteWorkspace: async () => {
+        hiddenWhileDeleting =
+          container.querySelector('.workspaceHead') === null &&
+          !container.textContent?.includes('会话 a') &&
+          !container.textContent?.includes('会话 b')
+      },
+    })
+    const head = container.querySelector<HTMLElement>('.workspaceHead')
+    if (head === null) throw new Error('no workspace head')
+    const button = head.querySelector<HTMLButtonElement>('.rowAction')
+    if (button === null) throw new Error('workspace head has no action button')
+    await act(async () => button.click())
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    await act(async () => { dialogBox().click() })
+    await act(async () => { confirmDialog() })
+    expect(container.querySelector('.workspaceHead')).toBeNull()
+    expect(container.textContent).not.toContain('会话 a')
+    await act(async () => { finishArchive(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    expect(hiddenWhileDeleting).toBe(true)
   })
 
   it('rewords the workspace delete description according to the checkbox', async () => {
