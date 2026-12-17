@@ -941,11 +941,11 @@ function useWorkspaceAdoption(
 interface RegionGroupActions {
   archiveGroupAll: (workspaceId: string, groupId: string) => void
   commitGroupNameDraft: () => void
-  commitGroupDelete: () => void
+  commitGroupDelete: (archiveSessions: boolean) => void
   commitVirtualWorkspaceNameDraft: () => void
   commitVirtualWorkspaceDelete: () => void
   commitWorkspaceRename: () => void
-  commitWorkspaceDelete: () => void
+  commitWorkspaceDelete: (archiveSessions: boolean) => void
   createSessionIn: (workspaceId: string, groupId: string) => void
   selectSessionGroup: (workspaceId: string, sessionId: string, id: string) => void
   /**
@@ -1008,22 +1008,12 @@ function useRegionGroupActions(
     )
   }
 
-  const commitGroupDelete = (): void => {
+  const commitGroupDelete = (archiveSessions: boolean): void => {
     const draft = ui.overlay
     if (draft?.kind !== 'group-delete') return
-    const archiveSessions = draft.archiveSessions === true
     ui.openOverlay(null)
     if (archiveSessions) {
       const ids = groupArchiveIds(draft.workspaceId, draft.groupId)
-      const allowed = ids.every(
-        (sessionId) =>
-          props.useSessionAccess === undefined ||
-          props.useSessionAccess(sessionId, 'workspace/archiveSession'),
-      )
-      if (!allowed) {
-        apply(deleteGroup(draft.workspaceId, draft.groupId))
-        return
-      }
       if (ids.length === 0) {
         apply(deleteGroup(draft.workspaceId, draft.groupId))
         return
@@ -1106,11 +1096,10 @@ function useRegionGroupActions(
    * 每一步都回整份快照，取最后一步的那份即可，删工作区本身不动分组元数据
    * 因此最终状态就是最后一次清理的结果，没有分组可清时退回删工作区前的本地值
    */
-  const commitWorkspaceDelete = (): void => {
+  const commitWorkspaceDelete = (archiveSessions: boolean): void => {
     const draft = ui.overlay
     if (draft?.kind !== 'workspace-delete') return
     const { workspaceId } = draft
-    const archiveSessions = draft.archiveSessions === true
     ui.openOverlay(null)
     const orphanGroups = snapshot.byWorkspace[workspaceId] ?? []
     if (archiveSessions) {
@@ -1120,9 +1109,6 @@ function useRegionGroupActions(
         sessions,
         archivedSessionIds,
       )
-      const allowed =
-        props.useWorkspaceAccess === undefined ||
-        props.useWorkspaceAccess(workspaceId, 'workspace/archiveAllSessions')
       const deleteAfterArchive = (): void => {
         apply(
           deleteWorkspace(workspaceId).then(async () => {
@@ -1132,7 +1118,7 @@ function useRegionGroupActions(
           }),
         )
       }
-      if (!allowed || sessionIds.length === 0) {
+      if (sessionIds.length === 0) {
         deleteAfterArchive()
         return
       }

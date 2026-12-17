@@ -1,7 +1,7 @@
 /**
  * 区域对话框：四个草稿框、四个确认框与一次「是否聚焦到新工作区」的追问
  *
- * 这八个浮层互斥，任意时刻至多开一个。这条不变式由 `RegionOverlay` 这个可辨识联合承担，
+ * 这八个浮层互斥，任意时刻至多开一个。这条不变式由 `RegionOverlay` 这个可辨识联合承担
  * 而不是靠「Modal 挡住了第二个入口」——将来加入非 Modal 的浮层也不会同时开出两个
  *
  * 每一项都从草稿里取值提交，写盘前先收起对话框，再让宿主回的整份快照接管界面
@@ -84,11 +84,13 @@ export interface RegionDialogLayout {
 /** 对话框区的提交入口，每个都按自己的浮层类型从草稿里取值 */
 export interface RegionDialogActions {
   commitGroupNameDraft: () => void
-  commitGroupDelete: () => void
+  /** 提交删除分组；archiveSessions 为真时先归档组内会话 */
+  commitGroupDelete: (archiveSessions: boolean) => void
   commitVirtualWorkspaceNameDraft: () => void
   commitVirtualWorkspaceDelete: () => void
   commitWorkspaceRename: () => void
-  commitWorkspaceDelete: () => void
+  /** 提交删除工作区；archiveSessions 为真时先归档该工作区的全部会话 */
+  commitWorkspaceDelete: (archiveSessions: boolean) => void
   commitNestedOff: () => void
   /** 提交一次「是否聚焦到新工作区」，为真表示把视图聚焦过去 */
   commitFocusNew: (focus: boolean) => void
@@ -128,15 +130,16 @@ interface GroupDeleteConfirmProps {
  *
  * 勾选项按组内每条会话的归档权限与可用性决定能不能勾
  * 外面按 `sessionIds` 换 key 重挂，钩子调用次数因此在一次挂载内恒定
+ * 逐条调用不能短路，否则权限变化时钩子次数跟着变
  */
 function GroupDeleteConfirm({
   overlay, setOverlay, sessionIds, useSessionAccess, actions,
 }: GroupDeleteConfirmProps): ReactElement {
   const { labels } = useLocale()
-  const allowed = sessionIds.every((sessionId) =>
-    useSessionAccess === undefined || useSessionAccess(sessionId, 'workspace/archiveSession'),
-  )
-  const disabled = sessionIds.length === 0 || !allowed
+  const canArchiveSessions = sessionIds
+    .map((sessionId) => useSessionAccess === undefined || useSessionAccess(sessionId, 'workspace/archiveSession'))
+    .every((each) => each)
+  const disabled = sessionIds.length === 0 || !canArchiveSessions
   const checked = !disabled && overlay.archiveSessions === true
   return (
     <ConfirmDialog
@@ -149,7 +152,7 @@ function GroupDeleteConfirm({
         onChange: (archiveSessions) => setOverlay({ ...overlay, archiveSessions }),
       }}
       confirmLabel={labels.deleteGroup}
-      onConfirm={actions.commitGroupDelete}
+      onConfirm={() => actions.commitGroupDelete(checked)}
       onClose={() => setOverlay(null)}
     />
   )
@@ -185,7 +188,7 @@ function WorkspaceDeleteConfirm({
         onChange: (archiveSessions) => setOverlay({ ...overlay, archiveSessions }),
       }}
       confirmLabel={labels.deleteWorkspace}
-      onConfirm={actions.commitWorkspaceDelete}
+      onConfirm={() => actions.commitWorkspaceDelete(checked)}
       onClose={() => setOverlay(null)}
     />
   )

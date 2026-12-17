@@ -224,6 +224,45 @@ describe('group archive and delete-with-archive', () => {
     await act(async () => { confirmDialog(); await Promise.resolve(); await Promise.resolve() })
     expect(order).toEqual(['delete:g1'])
   })
+
+  it('archives before deleting when the session access hook uses React state', async () => {
+    const order: string[] = []
+    const hook = (): boolean => React.useSyncExternalStore(
+      () => () => {},
+      () => true,
+      () => true,
+    )
+    const container = await mount({
+      useSessionAccess: hook as never,
+      archiveGroupSessions: async (ids: readonly string[]) => { order.push('archive:' + ids.join(',')); return { kind: 'archived', count: ids.length } },
+      deleteGroup: async (_w: string, groupId: string) => { order.push('delete:' + groupId); return snapshot() },
+    })
+    const head = await openGroupMenu(container)
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    await act(async () => { dialogBox().click() })
+    await act(async () => { confirmDialog(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    expect(order).toEqual(['archive:a,b', 'delete:g1'])
+  })
+
+  it('asks the session access hook for every session even after one denies', async () => {
+    const asked: string[] = []
+    const container = await mount({
+      useSessionAccess: ((sessionId: string) => {
+        asked.push(sessionId)
+        return false
+      }) as never,
+    })
+    const askedBefore = asked.length
+    const head = await openGroupMenu(container)
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    const duringOpen = asked.slice(askedBefore)
+    expect(duringOpen).toContain('a')
+    expect(duringOpen).toContain('b')
+  })
 })
 
 describe('workspace delete with archive checkbox', () => {
@@ -296,5 +335,30 @@ describe('workspace delete with archive checkbox', () => {
     if (del === null) throw new Error('no delete item')
     await act(async () => { del.click() })
     expect(dialogBox().disabled).toBe(true)
+  })
+
+  it('archives before deleting when the workspace access hook uses React state', async () => {
+    const order: string[] = []
+    const hook = (): boolean => React.useSyncExternalStore(
+      () => () => {},
+      () => true,
+      () => true,
+    )
+    const container = await mount({
+      useWorkspaceAccess: hook as never,
+      archiveWorkspaceSessions: async (workspaceId: string) => { order.push('archive:' + workspaceId); return { kind: 'archived', count: 2 } },
+      deleteWorkspace: async (workspaceId: string) => { order.push('delete:' + workspaceId) },
+    })
+    const head = container.querySelector<HTMLElement>('.workspaceHead')
+    if (head === null) throw new Error('no workspace head')
+    const button = head.querySelector<HTMLButtonElement>('.rowAction')
+    if (button === null) throw new Error('workspace head has no action button')
+    await act(async () => button.click())
+    const del = head.querySelector<HTMLButtonElement>('[data-wg-test-item="delete"]')
+    if (del === null) throw new Error('no delete item')
+    await act(async () => { del.click() })
+    await act(async () => { dialogBox().click() })
+    await act(async () => { confirmDialog(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    expect(order).toEqual(['archive:w1', 'delete:w1'])
   })
 })
