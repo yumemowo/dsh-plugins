@@ -1,0 +1,2 @@
+/* 离屏拖拽预览的底面，与官方行拖拽预览同形 */
+.preview { background: var(--dsw-specific-sidebar-fill); }

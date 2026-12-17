@@ -90,14 +90,14 @@ export interface DragPlan {
 
 ### 一次拖拽的生命周期
 
-1. 行上的 `dragstart`：行业务侧构造计划，调 `beginDrag(plan)`。计划被写入模块级单例 `currentPlan`，手势层往 `document` 挂 `dragover` / `drop` 接管，同时按计划给够不着的那几片写上 `data-wg-dnd-dim`，并起一轮边缘自动滚动。
+1. 行上的 `dragstart`：按来源类别把载荷写进 `dataTransfer`（见「与 dsh 0.3 官方拖拽的关系」），行业务侧构造计划，调 `beginDrag(plan)`。计划被写入模块级单例 `currentPlan`，手势层往 `document` 挂 `dragover` / `drop` 接管，同时按计划给够不着的那几片写上 `data-wg-dnd-dim`，并起一轮边缘自动滚动。
 2. `dragover`：适配层从事件目标身上收出**两样 DOM 已经给出的事实**——那一点落在哪几格（`zoneKeysAt`，沿祖先链由近到远）、压着哪一行（`rowIdAt`）。检测器沿这一串格子找第一个接这种读法的片区，**不再经过节点身份，也不沿索引往上走**。谈先后的那一片按**落点自己那一块**算前后半（量法随片区交进来，量不出高度时读 `before`）——不是按指针正压着的那个小元素算。检测结果交回「哪一片、哪一处单位」，再由绘制表映射回元素、写落点标记（`data-wg-drop="before|after|inside"`，移走时删掉）。指针位置同时被记下，供自动滚动那一帧使用。
-3. `drop`：取当前命中，查计划拿到 `commit`，执行。提交只发生一次。
-4. `dragend`：若这一场拖拽还没提交过、且 `dropEffect` 仍是 `move`，先补交一次；然后清标记与压淡、停自动滚动、摘监听、清单例。
+3. `drop`：事件已被外部处理者拦下（`defaultPrevented`）或 `dropEffect` 是 `copy` 时，说明这一次投放已归外部放置目标，本包直接清理监听、不提交；否则取当前命中，查计划拿到 `commit`，执行。提交只发生一次。
+4. `dragend`：若这一场拖拽还没提交过、且 `dropEffect` 仍是 `move`，先补交一次；`dropEffect === 'copy'` 说明外部放置目标已经接手（官方会话协议的信号），不补交；然后清标记与压淡、停自动滚动、摘监听、清单例。
 
 **第 4 步的补交不是保险丝，是主路径的一半。** 浏览器会在指针静止期间放弃当前目标：此后它不再向页面派 `dragover`，松手也不派 `drop`，而界面上框和线都还停在那里——用户看到的是一次正常的投放，松手却什么也不发生。实测这种现象持续数秒也可能发生（最后一次 `dragover` 与松手相隔近 2 秒，其间一次事件都没有），因此不能假设 `drop` 一定到。
 
-`drop` 与 `dragend` 的差别在于**取消也会派 `dragend`**（用户按 Esc）。两者靠 `dropEffect` 分开：它只在本包的 `dragover` 里被写成 `move`，取消时浏览器把它重置成 `none`。因此只认 `move`——拿不到 `dataTransfer`、或停在 `none` 时都不补交。
+`drop` 与 `dragend` 的差别在于**取消也会派 `dragend`**（用户按 Esc）。两者靠 `dropEffect` 分开：它只在本包的 `dragover` 里被写成 `move`，取消时浏览器把它重置成 `none`，外部放置目标接受 copy 时是 `copy`。因此只认 `move`——拿不到 `dataTransfer`、或停在 `none` / `copy` 时都不补交。
 
 这条兜底有两条回归用例（`test/dndDom.test.tsx` 的「releasing after the browser gave up the target」）：一条断言 `dragover` 之后只来 `dragend` 仍然提交，一条断言取消时不提交。前者能被 `dragend` 里去掉那句提交而红。
 
@@ -357,7 +357,7 @@ orderSlots: Record<string, string[]>  // 段键 → 手动顺序，缺省表示�
 所有权由模块级单例 `currentPlan` 表达，不需要锁协议：
 
 - 只有 `beginDrag` 的调用方所在的提供者会挂 `document` 监听。双开时另一个实例的 `beginDrag` 没被调，它的监听不存在，天然不抢。
-- 外部插件拖它自己的东西时不会调本包的 `beginDrag`，本包单例为空、监听不挂，互不干扰。反方向（本包拖、外部插件也挂了监听）由载荷前缀兜底：`dataTransfer` 写入 `wg-dnd:<sourceId>`，任何读到这个前缀的实现都知道这是本包的拖拽。
+- 外部插件拖它自己的东西时不会调本包的 `beginDrag`，本包单例为空、监听不挂，互不干扰。反方向（本包拖、外部插件也挂了监听）由官方会话协议兜底：会话行写 `application/x-dsh-session`，外部会话放置目标据此知道这是可引用的会话；划到本包区域之外时本包不接管 `dragover`，也不改 `dropEffect`。
 - 没有拖拽时 `document` 上没有任何监听，拖文件、拖文本完全不受影响。
 - 浏览器本身保证同一时刻只有一场 HTML5 拖拽，单例因此不会并发冲突；防御性地让后到的 `beginDrag` 覆盖先到的即可。
 
@@ -369,7 +369,7 @@ orderSlots: Record<string, string[]>  // 段键 → 手动顺序，缺省表示�
 
 ## 与 dsh 0.3 官方拖拽的关系
 
-**dsh 0.3 没有全局拖拽服务、事件、插槽或统一框架。** 官方所谓「标准」是原生 HTML5 拖放加一组 MIME 约定，内部排序也仍是组件本地状态。因此本包的 `DragPlan` 引擎没有可整体迁移的目标，本轮保持自有协议不变；下面记录官方实际提供的约定与将来可以对齐的接口。
+**dsh 0.3 没有全局拖拽服务、事件、插槽或统一框架。** 官方所谓「标准」是原生 HTML5 拖放加一组 MIME 约定，内部排序也仍是组件本地状态。因此本包的 `DragPlan` 引擎没有可整体迁移的目标；本包保留自己的计划与命中机制，但把 `dataTransfer` 载荷、`effectAllowed` / `dropEffect` 取舍与拖拽预览全盘对齐官方，不维护第二套自有载荷。
 
 官方使用的 MIME：
 
@@ -384,15 +384,15 @@ orderSlots: Record<string, string[]>  // 段键 → 手动顺序，缺省表示�
 
 `dsh-client-ui-primitives` 提供两个相关原语：`useRowDragPreview(className, inheritedProperties?)` 返回 `start` / `clear`，用离屏 `inert` 克隆与 `setDragImage` 作拖拽预览，并可按名复制 `--dsh-sidebar-row-padding`、`--dsh-sidebar-label-gap`、`--dsh-sidebar-paint-inset` 的计算值；`DropZone` 是放置目标卡片原语。官方工作区内部的 `useNativeDragAcceptance` 未导出，属于其内部实现。
 
-本包当前的做法是 `text/plain` 写 `wg-dnd:<sourceId>`、`effectAllowed = 'move'`、只用 `dropEffect === 'move'` 判断提交，且没有自定义拖拽预览。内部归组、排序、嵌套与置顶顺序都依赖这份计划引擎，与本包自己的 DOM 标记和落点检测绑定。
+本包的全盘对齐方式：
 
-将来若需要与外部插件互操作，可做的局部对齐（本轮未做）：
+- **会话行**（`src/client/data/dnd/transfer.ts` 的 `writeSessionTransfer`）：写 `SESSION_DRAG_TYPE = 'application/x-dsh-session'`，值为会话 id；可被本包搬动的行 `effectAllowed = 'copyMove'` 并额外写 `text/plain`，不能搬动的行（平铺列表与未分组桶里没有分组上下文的行）`effectAllowed = 'copy'` 且不写 `text/plain`，与官方「单列表里每个非空白会话行都可拖」一致。空白占位行仍不可拖。
+- **工作区行**：沿用官方工作区行的写法，`effectAllowed = 'move'`、`text/plain` 写工作区 id。会话分组与工作区分组没有官方对应项，同样按移动写 `text/plain`（值为分组 id）。
+- **拖拽预览**：`useRowDragging` 调用官方 `useRowDragPreview`，样式底取 `--dsw-specific-sidebar-fill`，并显式复制本包行的六个自定义属性（`--wg-row-start`、`--wg-row-lead`、`--wg-row-base`、`--wg-depth`、`--wg-indicator-inset`、`--wg-indicator-inset-icon`），离屏副本因此保持缩进与行距。
+- **拖拽所有权**：本包 `dragover` 监听只在事件目标落在本实例区域内时才 `preventDefault()` 并写 `dropEffect = 'move'`；划到外部会话放置目标（输入框引用、右侧栏打开）上时不拦、不改 `dropEffect`，由官方 `DropZone` 写成 `copy`。`drop` 收到 `defaultPrevented` 或 `dropEffect === 'copy'` 时视为外部已接手，摘掉本次监听、不提交本包落点；`dragend` 只在 `dropEffect === 'move'` 时补交，看到 `copy` 与官方会话行一样丢弃搬动。
+- **未对齐的部分**：`DropZone` 只适用于「外部会话拖入此处」的卡片式放置目标，本包的组头、行与整块落点仍由 `DragPlan` 的 `inside` / `order` 两档表达，DOM 标记与落点检测机制不变。
 
-- Session 行拖拽额外写 `application/x-dsh-session`（值为 Session id），保留 `wg-dnd:` 前缀载荷给本包命中层；可重排的场景把 `effectAllowed` 设为 `copyMove`，并在 `dragend` 遇到 `dropEffect === 'copy'` 时视为外部已接受，不再补交本包的重排。
-- 用 `useRowDragPreview` 替换浏览器默认拖拽预览，显式复制上述三个自定义属性。
-- `DropZone` 只适用于「外部会话拖入此处」的卡片式放置目标，本包的组头、行与整块落点仍由 `DragPlan` 的 `inside` / `order` 两档表达。
-
-换到上述对齐的信号是出现真实的跨插件拖放需求（例如把会话拖进引用输入框或右侧栏）；如果没有外部消费者，额外的 MIME 与预览只会扩大维护面。
+**后续约定：跨插件拖拽协议以官方为准。** 本包不再引入自有 `dataTransfer` 前缀或第二套载荷，会话行按官方 `application/x-dsh-session` 协议写数据，`effectAllowed` / `dropEffect` 与外部放置目标的交接也照官方取舍；新增拖拽来源时先查官方是否已有对应 MIME 约定。
 
 ## 性能边界：计划构造器的身份稳定
 
@@ -429,8 +429,8 @@ orderSlots: Record<string, string[]>  // 段键 → 手动顺序，缺省表示�
 
 | 工况 | 理由 |
 | --- | --- |
-| 平铺视图（flat）下排序 | 平铺的语义是时间序单列表，成员不属于任何容器，顺序没有落点；用户切到平铺态就是想按时间看。平铺态的行不挂 `draggable` |
-| 未分组桶（stray）内排序 | 桶里是不属于任何工作区的会话，在剩余里手动排序语义价值低，与时间序默认预期冲突。处理同上 |
+| 平铺视图（flat）下排序 | 平铺的语义是时间序单列表，成员不属于任何容器，顺序没有落点；用户切到平铺态就是想按时间看。平铺态的行不参与本包落点，但仍可拖起并写官方会话载荷（只作复制来源） |
+| 未分组桶（stray）内排序 | 桶里是不属于任何工作区的会话，在剩余里手动排序语义价值低，与时间序默认预期冲突。处理同上（只作复制来源） |
 | 多选拖拽 | 产品里不存在多选，为它设计载荷形状是无锚点的过度设计 |
 | 触屏拖拽 | 原生拖放没有触屏支持；架构上手势层是独立一层，计划层不知道下面是原生还是自绘，触屏需求真实出现时换手势层即可 |
 | 拖拽中实时重排预览 | 落点标记已能回答「放开落在哪」；实时重排把折叠换算成本从提交一次变成每帧一次。机制层不挡它——`commit` 是纯函数换算，做预览时同一份换算在 `dragover` 里喂给渲染即可 |

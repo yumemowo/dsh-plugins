@@ -16,13 +16,16 @@
  * 本文件只决定「什么时候」调它们——监听、单例、自动滚动与提交
  */
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactElement, ReactNode } from 'react'
+import type { DragEvent as ReactDragEvent, ReactElement, ReactNode } from 'react'
 import { rowIdProps, zoneProps } from '../data/dnd/protocol.ts'
 import type { DragPlan } from '../data/dnd/protocol.ts'
+import { writeSessionTransfer, writeSourceTransfer } from '../data/dnd/transfer.ts'
 import { maybeDropSearcher } from '../data/dnd/dropSearcher.ts'
 import type { DropHit, DropSearcher } from '../data/dnd/dropSearcher.ts'
 import { debugLog, debugWarn } from '../utils/debug.ts'
 import { autoScrollStep } from '../data/dnd/scroll.ts'
+import { useRowDragPreview } from '../runtime.ts'
+import previewStyles from './dnd/preview.module.css'
 import {
   applyDimmed,
   applyDropMarks,
@@ -40,13 +43,6 @@ import {
 } from './dnd/marks.ts'
 
 /**
- * 拖拽载荷的前缀
- *
- * 本包不读它，写它是为了让外部插件的监听认得出「这是另一个插件的拖拽」而让路
- */
-const PAYLOAD_PREFIX = 'wg-dnd:'
-
-/**
  * 模块级单例：当前有一场拖拽时是那份计划，否则为 null
  *
  * 放模块级而不是提供者里，是因为「谁拥有 `document`」这件事要跨实例、跨 React 树来问
@@ -60,6 +56,16 @@ let currentPlan: DragPlan | null = null
  * 交空表让命中层一路查不到，比抛错或延续上一次的落点都更接近事实
  */
 const EMPTY_PLAN: DragPlan = { source: { kind: 'session', id: '' }, areas: [] }
+
+/** 预览副本在侧栏之外重挂时需要的自定义属性，取值在 dragstart 当刻从原行复制 */
+const DRAG_PREVIEW_PROPERTIES = [
+  '--wg-row-start',
+  '--wg-row-lead',
+  '--wg-row-base',
+  '--wg-depth',
+  '--wg-indicator-inset',
+  '--wg-indicator-inset-icon',
+] as const
 
 /**
  * 把 `beginDrag` 与两个属性助手交给子树
@@ -83,9 +89,9 @@ export interface Dnd {
   /**
    * 一行（可作 before / after 参照物的行）的渲染期属性
    * @param id - 参照行 id
-   * @param buildPlan - 拖起这一行时构造计划
+   * @param buildPlan - 拖起这一行时构造计划；缺省表示这一行只作复制来源，不启动本包的落点
    */
-  dndRowProps: (id: string, buildPlan: () => DragPlan) => RowDndProps
+  dndRowProps: (id: string, buildPlan: (() => DragPlan) | undefined) => RowDndProps
 }
 
 /**
@@ -96,19 +102,14 @@ export interface Dnd {
  */
 export interface RowDndProps {
   draggable: true
-  /** 这一行的参照行 id */
-  rowId: string
+  /** 这一行的参照行 id；只有本包能搬动的行才有，只作复制来源时缺席 */
+  rowId: string | undefined
   onDragStart: (event: DragStartEvent) => void
   onDragEnd: () => void
 }
 
 /** 拖起事件里手势层真正读到的部分 */
-export interface DragStartEvent {
-  dataTransfer: {
-    effectAllowed: string
-    setData: (format: string, value: string) => void
-  }
-}
+export type DragStartEvent = ReactDragEvent<HTMLElement>
 
 const DndContext = createContext<Dnd | null>(null)
 
@@ -427,19 +428,32 @@ export function DndProvider({
       dimmedRef.current = dimmed
 
       const dragover = (event: DragEvent): void => {
+        const target = event.target as Element | null
+        const scope = region?.current
+        const inside = target !== null && (scope === undefined || scope === null || scope.contains(target))
+        const point = { x: event.clientX, y: event.clientY }
+        // 自动滚动那一帧没有事件可读，指针位置只能在这里留下
+        pointerRef.current = point
+        applyHit(target, point)
+        // 指针不在本实例那一片里：不接管这一格，让外部放置目标自己写 dropEffect
+        // 输入框引用与右侧栏打开的落点卡片把 dropEffect 写成 copy，被改回 move 后它们就不再接受
+        if (!inside) return
         // 接管这一格，浏览器才会把元素读成可放置的容器，`drop` 才会派发
         event.preventDefault()
         // 松手能不能落下由这一格决定，不由 preventDefault 决定
         // `dropEffect` 停在 `none` 时浏览器照样不派 `drop`，界面上表现为「框线都在、松手什么都没发生」
         // 浏览器只在 `dropEffect` 属于 `effectAllowed` 允许的集合时才认这次赋值
-        // 因此给它 move（拖拽起手处 setData 时写的也是 move）
+        // 拖拽起手处允许 copyMove 与 move，因此这里给它 move
         if (event.dataTransfer !== null) event.dataTransfer.dropEffect = 'move'
-        const point = { x: event.clientX, y: event.clientY }
-        // 自动滚动那一帧没有事件可读，指针位置只能在这里留下
-        pointerRef.current = point
-        applyHit(event.target as Element | null, point)
       }
       const drop = (event: DragEvent): void => {
+        // 外部放置目标已经接管这一次投放：它把默认行为拦掉并把 dropEffect 写成 copy
+        // 这时本包不再提交上一次落点，与源行在 dragend 看到 copy 时丢弃搬动是同一件事
+        // 监听在这里一并摘掉：拖拽已经结束，否则 dragend 的补交会把这一次误当成本包没收到 drop
+        if (event.defaultPrevented || event.dataTransfer?.dropEffect === 'copy') {
+          teardown('foreign-drop')
+          return
+        }
         // 与 `dragover` 同理：不拦的话浏览器会按默认行为处理这次放置
         event.preventDefault()
         // 常开：这一条与下面的 `drag end` 合起来才能分清「浏览器没派 drop」与「drop 到了但没提交」
@@ -490,13 +504,16 @@ export function DndProvider({
    * 而标记写在它自己的元素上，所以这一步不必经过任何共享状态
    */
   const dndRowProps = useCallback(
-    (id: string, buildPlan: () => DragPlan): RowDndProps => ({
+    (id: string, buildPlan: (() => DragPlan) | undefined): RowDndProps => ({
       draggable: true,
-      rowId: id,
+      rowId: buildPlan === undefined ? undefined : id,
       onDragStart: (event: DragStartEvent) => {
+        if (buildPlan === undefined) {
+          writeSessionTransfer(event.dataTransfer, id, false)
+          return
+        }
         const plan = buildPlan()
-        event.dataTransfer.effectAllowed = 'move'
-        event.dataTransfer.setData('text/plain', `${PAYLOAD_PREFIX}${id}`)
+        writeSourceTransfer(event.dataTransfer, plan.source)
         beginDrag(plan)
       },
       // 这里不清理：React 的事件挂在根容器上，它比 `document` 那一层先跑
@@ -536,12 +553,19 @@ export function useDnd(): Dnd {
  */
 export function useRowDragging(): {
   dragging: boolean
-  onDragStart: () => void
+  onDragStart: (event: DragStartEvent) => void
   onDragEnd: () => void
 } {
   const [dragging, setDragging] = useState(false)
-  const start = useCallback(() => setDragging(true), [])
-  const end = useCallback(() => setDragging(false), [])
+  const preview = useRowDragPreview(previewStyles.preview, DRAG_PREVIEW_PROPERTIES)
+  const start = useCallback((event: DragStartEvent) => {
+    setDragging(true)
+    preview.start(event)
+  }, [preview])
+  const end = useCallback(() => {
+    preview.clear()
+    setDragging(false)
+  }, [preview])
   return { dragging, onDragStart: start, onDragEnd: end }
 }
 
@@ -619,8 +643,8 @@ export function useOrderRow(
         : {
             draggable: dnd.draggable,
             onDragStart: (event: DragStartEvent) => {
-              onDragStart()
               dnd.onDragStart(event)
+              onDragStart(event)
             },
             onDragEnd: () => {
               onDragEnd()
@@ -629,6 +653,9 @@ export function useOrderRow(
           },
     [dnd, onDragStart, onDragEnd],
   )
-  const rowAttribute = useMemo(() => (dnd === null ? {} : rowIdProps(dnd.rowId)), [dnd])
+  const rowAttribute = useMemo(
+    () => (dnd === null || dnd.rowId === undefined ? {} : rowIdProps(dnd.rowId)),
+    [dnd],
+  )
   return { zone, drag: dragProps, rowAttribute, dragging: drag.dragging }
 }

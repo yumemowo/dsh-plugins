@@ -5,8 +5,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { WorkspaceGroupsRegion } from '../src/client/views/WorkspaceGroupsRegion.tsx'
 import type { WorkspaceGroupsProps } from '../src/client/views/WorkspaceGroupsRegion.tsx'
-import { zone, row, fire, flush, mountRegion, regionProps, sharedTransfer, summary, transferable } from './support/dndDom.ts'
+import { zone, row, fire, flush, mountRegion, regionProps, sharedTransfer, summary, transferable, withTransfer } from './support/dndDom.ts'
 import { snapshot } from './snapshot-stub.ts'
+import { storeViewModeProps, viewModeStoreStub } from './viewMode-stub.ts'
 
 /**
  * 会话归组拖拽的真实 DOM
@@ -77,6 +78,7 @@ function props(
   moves: string[][],
   orders: string[][] = [],
   slots: [string, readonly string[]][] = [],
+  view?: ReturnType<typeof storeViewModeProps>,
 ): WorkspaceGroupsProps {
   // 两份快照在这里建好、每次渲染交出同一份引用：选择器每次新建对象会让下游的 memo
   // 与 effect 依赖每渲染都换引用，于是「派生 → 写入 → 重渲染」一路自激
@@ -121,6 +123,7 @@ function props(
     forgetWorkspace: async () => SNAPSHOT,
     focusEntry: async () => SNAPSHOT,
     togglePinned: async () => SNAPSHOT,
+    ...(view ?? {}),
   })
 }
 
@@ -469,6 +472,70 @@ describe('releasing after the browser gave up the target', () => {
   })
 })
 
+describe('a drop target outside the region', () => {
+  it('leaves the drop effect to the target off this region', async () => {
+    // 外部会话放置目标（输入框引用、右侧栏打开）在自己的元素上把 dropEffect 写成 copy
+    // 本包的监听只认自己那一片，划到外面时既不 preventDefault 也不改 dropEffect
+    const { container, root } = await mount()
+    const transfer = sharedTransfer()
+    const outside = document.createElement('div')
+    document.body.append(outside)
+    const event = withTransfer(new Event('dragover', { bubbles: true }), transfer)
+
+    fire(row(container, 'session-1'), 'dragstart', 0, transfer)
+    act(() => {
+      outside.dispatchEvent(event)
+    })
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(transfer.dropEffect).toBe('none')
+    fire(row(container, 'session-1'), 'dragend', 0, transfer)
+    await act(async () => root.unmount())
+  })
+
+  it('hands an accepted copy to the target instead of committing its own landing', async () => {
+    // 外部 DropZone 原语拦下事件并 stopPropagation，还把 dropEffect 写成 copy
+    // 源行在 dragend 看到 copy 就丢弃本包搬动，与官方会话行同一条取舍
+    const { container, root, moves } = await mount()
+    const target = zone(container, 'sessionGroup/ws-1/group-a')
+    const transfer = sharedTransfer()
+
+    fire(row(container, 'session-1'), 'dragstart', 0, transfer)
+    fire(target, 'dragover', 0, transfer)
+    expect(target.getAttribute('data-wg-drop')).toBe('inside')
+    // 外部放置目标接管这一次投放：dragend 到来前 dropEffect 已是 copy，drop 不再派给本包
+    transfer.dropEffect = 'copy'
+    fire(row(container, 'session-1'), 'dragend', 0, transfer)
+    await flush()
+
+    expect(moves).toEqual([])
+    expect(target.getAttribute('data-wg-drop')).toBeNull()
+    await act(async () => root.unmount())
+  })
+
+  it('does not commit a drop another handler already prevented', async () => {
+    const { container, root, moves } = await mount()
+    const target = zone(container, 'sessionGroup/ws-1/group-a')
+    const transfer = sharedTransfer()
+    const prevent = (event: Event): void => { event.preventDefault() }
+    target.addEventListener('drop', prevent)
+    const drop = withTransfer(new Event('drop', { bubbles: true, cancelable: true }), transfer)
+
+    fire(row(container, 'session-1'), 'dragstart', 0, transfer)
+    fire(target, 'dragover', 0, transfer)
+    act(() => {
+      target.dispatchEvent(drop)
+    })
+    // 外部处理者拦下了这次投放，但没把 dropEffect 改成 copy：本包不能跟着再交一次
+    expect(drop.defaultPrevented).toBe(true)
+    fire(row(container, 'session-1'), 'dragend', 0, transfer)
+    await flush()
+
+    expect(moves).toEqual([])
+    await act(async () => root.unmount())
+  })
+})
+
 describe('committing exactly once', () => {
   it('commits once when drop bubbles twice', async () => {
     // 嵌套区域里内层与外层都会收到同一次冒泡，提交只该发生一次
@@ -681,7 +748,7 @@ describe('the markup the mechanism puts on rows and zones', () => {
     await act(async () => root.unmount())
   })
 
-  it('carries the payload prefix so another drag implementation can step aside', async () => {
+  it('writes the official session payload on a movable session row', async () => {
     const { container, root } = await mount()
     const event = transferable(new Event('dragstart', { bubbles: true }))
 
@@ -689,10 +756,53 @@ describe('the markup the mechanism puts on rows and zones', () => {
       row(container, 'session-1').dispatchEvent(event)
     })
 
-    // 外部插件的监听读这个前缀就知道这是本包的拖拽
-    const transferred = event as unknown as { dataTransfer: { getData: (f: string) => string } }
-    expect(transferred.dataTransfer.getData('text/plain')).toBe('wg-dnd:session-1')
+    // 外部会话放置目标读 application/x-dsh-session 才提供落点，text/plain 是官方给可搬动的行附带的第二份
+    const transferred = event as unknown as {
+      dataTransfer: { effectAllowed: string; getData: (format: string) => string }
+    }
+    expect(transferred.dataTransfer.effectAllowed).toBe('copyMove')
+    expect(transferred.dataTransfer.getData('application/x-dsh-session')).toBe('session-1')
+    expect(transferred.dataTransfer.getData('text/plain')).toBe('session-1')
     fire(row(container, 'session-1'), 'dragend')
+    await act(async () => root.unmount())
+  })
+
+  it('writes the official session payload on a row that only serves as a copy source', async () => {
+    const { container, root } = await mountRegion(
+      props([], [], [], storeViewModeProps(viewModeStoreStub('flat'))),
+    )
+    const flatRow = container.querySelector<HTMLElement>('.flatList [draggable="true"]')
+    expect(flatRow).not.toBeNull()
+    const event = transferable(new Event('dragstart', { bubbles: true }))
+
+    act(() => {
+      flatRow?.dispatchEvent(event)
+    })
+
+    // 平铺列表的行没有本包落点，但仍按官方给不可重排的会话行写法：只允许 copy，不写 text/plain
+    const transferred = event as unknown as {
+      dataTransfer: { effectAllowed: string; getData: (format: string) => string }
+    }
+    expect(transferred.dataTransfer.effectAllowed).toBe('copy')
+    expect(transferred.dataTransfer.getData('application/x-dsh-session')).toBe('session-1')
+    expect(transferred.dataTransfer.getData('text/plain')).toBe('')
+    await act(async () => root.unmount())
+  })
+
+  it('writes the workspace payload the same way the official workspace row does', async () => {
+    const { container, root } = await mount()
+    const workspaceRow = row(container, 'ws-1')
+    const event = transferable(new Event('dragstart', { bubbles: true }))
+
+    act(() => {
+      workspaceRow.dispatchEvent(event)
+    })
+
+    const transferred = event as unknown as {
+      dataTransfer: { effectAllowed: string; getData: (format: string) => string }
+    }
+    expect(transferred.dataTransfer.effectAllowed).toBe('move')
+    expect(transferred.dataTransfer.getData('text/plain')).toBe('ws-1')
     await act(async () => root.unmount())
   })
 

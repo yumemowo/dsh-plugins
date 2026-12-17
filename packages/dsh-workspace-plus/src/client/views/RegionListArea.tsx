@@ -308,7 +308,7 @@ export function RegionListArea(props: RegionListAreaProps): ReactElement {
   if (viewMode === 'flat') {
     return (
       /* 平铺：全部可见会话在同一条列表里，与官方「单列表」（groupBy: 'flat'）一致
-         这一支不挂滚动标记：平铺的行拖不动，整片也没有任何落点，让它跟着指针滚没有意义 */
+         这一支不挂滚动标记：平铺的行不参与本包落点，整片也没有任何落点，让它跟着指针滚没有意义 */
       <div className={clsx(regionStyles.list, regionStyles.panel)}>
         <div className={rowsStyles.flatList}>
           {props.flatRows.map((row) => sessionRowElement(row, session, rowLabels))}

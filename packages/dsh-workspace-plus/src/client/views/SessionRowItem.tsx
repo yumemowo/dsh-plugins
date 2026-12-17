@@ -365,23 +365,26 @@ function SessionRowItemView({
    * 依赖只列真正会变的：会话 id、计划构造器与那三个稳定入口
    *
    * 构造器取归组上下文那一格，没有它时取置顶区单独给的那一格
-   * 两处都给不出计划的行不挂 `draggable`，因此拖不动
+   * 两处都给不出计划的行仍可拖起：它只写会话载荷、只作复制来源，不启动本包的落点
    * 空白占位行不参与：它只是「准备开始一个新会话」，没有可搬的位置
    */
   const buildPlan = grouping?.buildDragPlan ?? dragPlan
   const drag = useRowDragging()
   const dnd = useMemo(
-    () => (buildPlan === undefined || row.blank ? null : dndRowProps(row.id, () => buildPlan(row.id))),
+    () =>
+      row.blank
+        ? null
+        : dndRowProps(row.id, buildPlan === undefined ? undefined : () => buildPlan(row.id)),
     [dndRowProps, buildPlan, row.blank, row.id],
   )
   const dragProps = useMemo(() => {
     if (dnd === null) return {}
     return {
       draggable: dnd.draggable,
-      rowIdAttribute: rowIdProps(dnd.rowId),
+      ...(dnd.rowId === undefined ? {} : { rowIdAttribute: rowIdProps(dnd.rowId) }),
       onDragStart: (event: DragStartEvent) => {
-        drag.onDragStart()
         dnd.onDragStart(event)
+        drag.onDragStart(event)
       },
       onDragEnd: () => {
         drag.onDragEnd()

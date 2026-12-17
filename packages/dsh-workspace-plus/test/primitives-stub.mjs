@@ -10,7 +10,7 @@
  * 图标名与官方导出表一致：字形名不带尺寸后缀，线宽由 `Regular` / `Medium` 变体承担
  * 本包一律取 `Regular`
  */
-import { createElement } from 'react'
+import { createElement, useMemo, useRef } from 'react'
 
 const nullComponent = () => null
 
@@ -102,6 +102,19 @@ export const writeClipboard = async (text) => {
   return globalThis.__clipboardOk !== false
 }
 
+/** 行拖拽预览替身：只记下是否起过预览 */
+export const useRowDragPreview = () => {
+  const dragging = useRef(false)
+  return useMemo(() => ({
+    start: () => { dragging.current = true },
+    clear: () => {
+      const was = dragging.current
+      dragging.current = false
+      return was
+    },
+  }), [])
+}
+
 /**
  * 悬停卡片替身：只渲染锚点那一半，外面套一层行内盒
  *
@@ -131,6 +144,7 @@ export default {
   Tooltip,
   Toast,
   writeClipboard,
+  useRowDragPreview,
   HoverCard,
   relativeTime,
   IconFolderCloseRegular,

@@ -44,5 +44,6 @@ export {
   Toast,
   Tooltip,
   relativeTime,
+  useRowDragPreview,
   writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'

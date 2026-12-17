@@ -53,6 +53,7 @@ function baselineModule(name: string): unknown {
       IconWarningOutlineRegular: icon('warning'),
       // 复制与它的提示：官方会话菜单用的同一对原语
       writeClipboard: async () => true,
+      useRowDragPreview: () => ({ start: () => {}, clear: () => false }),
       Toast: nullComponent,
       IconChevronRightOutlineRegular: icon('chevron-right'),
       IconChevronDownOutlineRegular: icon('chevron-down'),

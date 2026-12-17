@@ -16,7 +16,7 @@ import { bodyKeyOf, headKeyOf, looseZoneKeyOf, regionKeyOf } from './zones.ts'
 /**
  * 被拖对象，类别由类型表达
  *
- * 载荷前缀（`dataTransfer` 里的 `wg-dnd:<sourceId>`）由手势层按它拼，外部插件据此认出这是本包的拖拽
+ * 载荷写入由手势层按来源类别交给 `transfer.ts`，会话行沿用官方会话拖拽协议
  */
 export type DragSource =
   | { kind: 'session'; id: string }

@@ -6,6 +6,13 @@
  * （本仓库开启 noUncheckedIndexedAccess），类名写错也会在编译期报出来
  */
 
+declare module '*/preview.module.css' {
+  const classes: {
+    readonly "preview": string
+  }
+  export default classes
+}
+
 declare module '*/menus.module.css' {
   const classes: {
     readonly "contextMenu": string
